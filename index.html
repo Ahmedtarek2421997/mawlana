@@ -1206,12 +1206,13 @@ const sugBox = document.createElement('ul');
 sugBox.className = 'sugbox';
 sugBox.hidden = true;
 let sugInput = null, sugPick = null, sugList = [], sugQuiet = false;
-function showSug(input, list, onPick){
+function showSug(input, list, onPick, limit = 8){
   sugInput = input; sugPick = onPick; sugList = list;
   if (!list.length) return hideSug();
   const host = input.closest('dialog') || document.body;
   if (sugBox.parentNode !== host) host.appendChild(sugBox);
-  sugBox.innerHTML = list.slice(0, 8).map((x, i) => `<li data-i="${i}">${esc(x.label)}</li>`).join('');
+  sugBox.style.maxHeight = limit > 8 ? '60vh' : '';
+  sugBox.innerHTML = list.slice(0, limit).map((x, i) => `<li data-i="${i}">${esc(x.label)}</li>`).join('');
   const r = input.getBoundingClientRect();
   Object.assign(sugBox.style, {top: (r.bottom + 4) + 'px', left: r.left + 'px', width: r.width + 'px'});
   sugBox.hidden = false;
@@ -1236,8 +1237,8 @@ function placeSug(){
 }
 window.addEventListener('scroll', placeSug, true);
 window.addEventListener('resize', placeSug);
-function bindSuggest(input, getList, onPick){
-  const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick); };
+function bindSuggest(input, getList, onPick, limit = 8){
+  const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick, limit); };
   input.addEventListener('input', run);
   input.addEventListener('focus', run);
   input.addEventListener('blur', () => setTimeout(() => { if (sugInput === input) hideSug(); }, 200));
@@ -1254,10 +1255,19 @@ bindSuggest($('#bItem'), matchItems, (x, input) => {
   input.dispatchEvent(new Event('input'));
 });
 // Search boxes: pick the name, the list below filters.
-['#q', '#bq'].forEach(sel => bindSuggest($(sel), matchItems, (x, input) => {
+// Search box: tap it and the full list of items opens, scrollable, so you can pick without typing.
+bindSuggest($('#q'), q => items
+  .map(i => ({i, s: searchScore(i.name, q)}))
+  .filter(x => x.s > 0)
+  .sort((a, b) => b.s - a.s || byName(a.i, b.i))
+  .map(x => ({label: labelOf(x.i), item: x.i})), (x, input) => {
   input.value = x.item.name;
   input.dispatchEvent(new Event('input'));
-}));
+}, Infinity);
+bindSuggest($('#bq'), matchItems, (x, input) => {
+  input.value = x.item.name;
+  input.dispatchEvent(new Event('input'));
+});
 
 // ---------- full lists ----------
 function openAllItems(){
