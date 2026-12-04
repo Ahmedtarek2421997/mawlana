@@ -30,7 +30,13 @@ h1{font-size:22px; margin:0}
 .btn.danger{color:var(--loss); border-color:#f1c7c3}
 .btn:disabled{opacity:.55; cursor:not-allowed}
 .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px}
-.kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px}
+.kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; cursor:pointer; font:inherit; color:inherit; text-align:start; width:100%}
+.kpi:active{background:var(--soft)}
+#dlgAll, #dlgBuys{width:min(960px, 96vw)}
+.full-list{max-height:72vh; overflow:auto; border:1px solid var(--line); border-radius:12px}
+.full-list table{width:100%; border-collapse:collapse; font-size:14px}
+.full-list th, .full-list td{padding:9px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
+.full-list th{position:sticky; top:0; background:var(--soft); color:var(--muted); font-weight:600; font-size:13px}
 .kpi span{display:block; color:var(--muted); font-size:13px}
 .kpi strong{font-size:22px}
 .panel{margin-bottom:26px}
@@ -62,6 +68,8 @@ h1{font-size:22px; margin:0}
 .chip.on{background:var(--brand); border-color:var(--brand); color:#fff}
 .sort{height:38px; border:1px solid var(--line); border-radius:10px; padding:0 10px; font:inherit; background:var(--card); color:var(--ink)}
 .undo{background:none; border:0; color:#9fe0c8; font:inherit; font-weight:700; cursor:pointer; margin-inline-start:10px; padding:0}
+.dates{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.dates input{height:44px; border:1px solid var(--line); border-radius:10px; padding:0 8px; font:inherit; background:var(--card); color:var(--ink)}
 .search:focus, .sugbox{position:fixed; z-index:30; list-style:none; margin:0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.15); max-height:260px; overflow:auto}
 .sugbox li{padding:11px 12px; border-radius:8px; cursor:pointer; font-size:15px}
 .sugbox li:active, .sugbox li:hover{background:var(--soft)}
@@ -117,8 +125,8 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   </header>
 
   <section class="kpis">
-    <div class="kpi"><span>الأصناف</span><strong id="kItems">0</strong></div>
-    <div class="kpi"><span>فواتير الشراء</span><strong id="kBuys">0</strong></div>
+    <button class="kpi" id="kpiItems" type="button"><span>الأصناف</span><strong id="kItems">0</strong></button>
+    <button class="kpi" id="kpiBuys" type="button"><span>فواتير الشراء</span><strong id="kBuys">0</strong></button>
     <div class="kpi"><span>بدون سعر بيع</span><strong id="kNoSell">0</strong></div>
   </section>
 
@@ -149,6 +157,11 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <h2>آخر فواتير الشراء</h2>
       <span class="count" id="buyCount"></span>
       <input class="search" id="bq" type="search" placeholder="ابحث باسم الصنف أو رقم الفاتورة" autocomplete="off">
+      <div class="dates">
+        <input id="bFrom" type="date" aria-label="من تاريخ" title="من تاريخ">
+        <input id="bTo" type="date" aria-label="إلى تاريخ" title="إلى تاريخ">
+        <button class="btn small" id="bClear" type="button">الكل</button>
+      </div>
     </div>
     <div class="buy-list" id="buyList"></div>
   </section>
@@ -250,6 +263,22 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <button class="btn primary" type="submit">حفظ الفاتورة</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dlgAll">
+  <div class="dlg">
+    <h2>كل الأصناف</h2>
+    <div class="full-list" id="allBody"></div>
+    <div class="dlg-actions"><button class="btn" type="button" data-close="dlgAll">إغلاق</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgBuys">
+  <div class="dlg">
+    <h2>كل فواتير الشراء</h2>
+    <div class="full-list" id="allBuysBody"></div>
+    <div class="dlg-actions"><button class="btn" type="button" data-close="dlgBuys">إغلاق</button></div>
+  </div>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -583,12 +612,18 @@ function buyRow(b){
 
 function renderBuys(){
   const q = norm($('#bq').value).toLowerCase();
-  const matches = buys.filter(b => !q
+  const from = $('#bFrom').value, to = $('#bTo').value;
+  const dated = !!(from || to);
+  const matches = buys.filter(b => (!q
     || (b.item || '').toLowerCase().includes(q)
     || (itemById(b.itemId)?.name || '').toLowerCase().includes(q)
-    || String(b.inv || '').toLowerCase().includes(q));
-  const list = matches.sort(byDateDesc).slice(0, 40);
-  $('#buyCount').textContent = buys.length ? (q ? `${matches.length} من ${buys.length}` : `${buys.length} فاتورة`) : '';
+    || String(b.inv || '').toLowerCase().includes(q))
+    && (!from || (b.date || '') >= from)
+    && (!to || (b.date || '') <= to));
+  // With a date range, show every invoice in it; otherwise the latest 40.
+  const sorted = matches.sort(byDateDesc);
+  const list = dated ? sorted : sorted.slice(0, 40);
+  $('#buyCount').textContent = buys.length ? ((q || dated) ? `${matches.length} من ${buys.length}` : `${buys.length} فاتورة`) : '';
   $('#buyList').innerHTML = list.length ? list.map(buyRow).join('') : '<div class="empty">لسه ما فيش فواتير شراء.</div>';
 }
 
@@ -731,31 +766,30 @@ function updateBuySummary(){
     box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
     return;
   }
-  const needPack = packNeeded(it, unit);
-  if (needPack && !f){
-    box.textContent = `اكتب كام ${baseUnit(it, unit)} في ${unit} عشان نحسب سعر القطعة.`;
-    return;
+  const per = total / q;
+  let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
+  if (f && packNeeded(it, unit))
+    html += `<div>سعر ${esc(baseUnit(it, unit))} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
+  if (it && f){
+    const sellBase = numOrNull($('#bSell').value) ?? it.sell;
+    if (sellBase != null){
+      const sellPer = sellBase * f, profitPer = sellPer - per;
+      html += `<div class="sum-profit">سعر البيع: ${fmt(sellPer)} جنيه لكل ${esc(unit)} · الربح لكل ${esc(unit)}: <strong class="${profitPer >= 0 ? 'gain' : 'loss'}">${fmt(profitPer)} جنيه</strong></div>`;
+    } else {
+      html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
+    }
   }
-  // Price per the item's own unit (قطعة, جرام...): for a carton, the total divided by the pieces in it.
-  const base = needPack ? baseUnit(it, unit) : unit;
-  const perBase = needPack ? total / (q * f) : total / q;
-  const ratio = needPack ? 1 : (f || 1);
-  const sellBase = numOrNull($('#bSell').value) ?? (it ? it.sell : null);
-  let html = `<div>سعر ${esc(base)} (شراء): <strong>${fmt(perBase)} جنيه</strong></div>`;
-  if (sellBase != null && f){
-    const profit = sellBase * ratio - perBase;
-    html += `<div class="sum-profit">سعر البيع ${esc(base)}: ${fmt(sellBase)} جنيه · الربح لكل ${esc(base)}: <strong class="${profit >= 0 ? 'gain' : 'loss'}">${fmt(profit)} جنيه</strong></div>`;
-  } else if (it && f){
-    html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
-  }
-  if (it && f && it.buy != null){
-    const lastPer = it.buy * ratio, diff = perBase - lastPer;
-    const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
-    html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(base)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
-      + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
-      + `</div>`;
-  } else if (it && f){
-    html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
+  if (it && f){
+    if (it.buy != null){
+      const lastPer = it.buy * f;
+      const diff = per - lastPer;
+      const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
+      html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(unit)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
+        + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
+        + `</div>`;
+    } else {
+      html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
+    }
   }
   box.innerHTML = html;
 }
@@ -916,6 +950,13 @@ $('#buyList').addEventListener('click', e => {
 
 $('#q').addEventListener('input', renderItems);
 $('#bq').addEventListener('input', renderBuys);
+$('#bFrom').addEventListener('input', renderBuys);
+$('#bTo').addEventListener('input', renderBuys);
+$('#bClear').addEventListener('click', () => {
+  $('#bFrom').value = '';
+  $('#bTo').value = '';
+  renderBuys();
+});
 $('#sort').addEventListener('change', renderItems);
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('[data-f]');
@@ -1152,15 +1193,7 @@ sugBox.addEventListener('pointerdown', e => {
   pick(x, input);
   sugQuiet = false;
 });
-// When the page scrolls (for example when the keyboard opens), keep the list under its box.
-function placeSug(){
-  if (sugBox.hidden || !sugInput) return;
-  const r = sugInput.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > innerHeight) return hideSug();
-  Object.assign(sugBox.style, {top: (r.bottom + 4) + 'px', left: r.left + 'px', width: r.width + 'px'});
-}
-window.addEventListener('scroll', placeSug, true);
-window.addEventListener('resize', placeSug);
+window.addEventListener('scroll', hideSug, true);
 function bindSuggest(input, getList, onPick){
   const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick); };
   input.addEventListener('input', run);
@@ -1181,6 +1214,41 @@ bindSuggest($('#bItem'), matchItems, (x, input) => {
   input.value = x.item.name;
   input.dispatchEvent(new Event('input'));
 }));
+
+// ---------- full lists ----------
+function openAllItems(){
+  const rows = [...items].sort(byName).map(i => {
+    const profit = (i.buy != null && i.sell != null) ? i.sell - i.buy : null;
+    const margin = (profit !== null && i.sell > 0) ? fmt(profit / i.sell * 100) + '%' : '—';
+    const packs = Object.entries(i.packs || {}).map(([u, n]) => `${u} = ${fmt(n)} ${i.unit}`).join('، ') || '—';
+    return `<tr>
+      <td>${esc(i.name)}</td><td>${esc(i.unit)}</td><td>${fmtOr(i.buy)}</td><td>${fmtOr(i.sell)}</td>
+      <td class="${profit === null ? '' : profit >= 0 ? 'gain' : 'loss'}">${profit === null ? '—' : fmt(profit)}</td>
+      <td>${margin}</td><td>${esc(i.last || '—')}</td><td>${esc(packs)}</td>
+    </tr>`;
+  }).join('');
+  $('#allBody').innerHTML = rows
+    ? `<table><thead><tr><th>الصنف</th><th>الوحدة</th><th>سعر الشراء</th><th>سعر البيع</th><th>الربح لكل وحدة</th><th>الهامش</th><th>آخر شراء</th><th>الكرتونة</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="meta" style="padding:14px">مفيش أصناف لسه.</p>';
+  openDlg('dlgAll');
+}
+function openAllBuys(){
+  const rows = [...buys].sort(byDateDesc).map(b => {
+    const it = itemById(b.itemId);
+    const q = enteredQty(b), total = totalOf(b);
+    const unit = b.entered?.unit || (it ? it.unit : b.unit);
+    return `<tr>
+      <td>${esc(b.date || '')}</td><td>${esc(b.inv || '—')}</td><td>${esc(it ? it.name : (b.item || 'صنف محذوف'))}</td>
+      <td>${fmt(q)}</td><td>${esc(unit)}</td><td>${fmt(total)}</td><td>${q ? fmt(total / q) : '—'}</td>
+    </tr>`;
+  }).join('');
+  $('#allBuysBody').innerHTML = rows
+    ? `<table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجمالي</th><th>سعر الوحدة</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="meta" style="padding:14px">مفيش فواتير شراء لسه.</p>';
+  openDlg('dlgBuys');
+}
+$('#kpiItems').addEventListener('click', openAllItems);
+$('#kpiBuys').addEventListener('click', openAllBuys);
 
 // ---------- start ----------
 (async () => {
