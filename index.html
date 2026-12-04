@@ -731,30 +731,31 @@ function updateBuySummary(){
     box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
     return;
   }
-  const per = total / q;
-  let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
-  if (f && packNeeded(it, unit))
-    html += `<div>سعر ${esc(baseUnit(it, unit))} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
-  if (it && f){
-    const sellBase = numOrNull($('#bSell').value) ?? it.sell;
-    if (sellBase != null){
-      const sellPer = sellBase * f, profitPer = sellPer - per;
-      html += `<div class="sum-profit">سعر البيع: ${fmt(sellPer)} جنيه لكل ${esc(unit)} · الربح لكل ${esc(unit)}: <strong class="${profitPer >= 0 ? 'gain' : 'loss'}">${fmt(profitPer)} جنيه</strong></div>`;
-    } else {
-      html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
-    }
+  const needPack = packNeeded(it, unit);
+  if (needPack && !f){
+    box.textContent = `اكتب كام ${baseUnit(it, unit)} في ${unit} عشان نحسب سعر القطعة.`;
+    return;
   }
-  if (it && f){
-    if (it.buy != null){
-      const lastPer = it.buy * f;
-      const diff = per - lastPer;
-      const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
-      html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(unit)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
-        + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
-        + `</div>`;
-    } else {
-      html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
-    }
+  // Price per the item's own unit (قطعة, جرام...): for a carton, the total divided by the pieces in it.
+  const base = needPack ? baseUnit(it, unit) : unit;
+  const perBase = needPack ? total / (q * f) : total / q;
+  const ratio = needPack ? 1 : (f || 1);
+  const sellBase = numOrNull($('#bSell').value) ?? (it ? it.sell : null);
+  let html = `<div>سعر ${esc(base)} (شراء): <strong>${fmt(perBase)} جنيه</strong></div>`;
+  if (sellBase != null && f){
+    const profit = sellBase * ratio - perBase;
+    html += `<div class="sum-profit">سعر البيع ${esc(base)}: ${fmt(sellBase)} جنيه · الربح لكل ${esc(base)}: <strong class="${profit >= 0 ? 'gain' : 'loss'}">${fmt(profit)} جنيه</strong></div>`;
+  } else if (it && f){
+    html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
+  }
+  if (it && f && it.buy != null){
+    const lastPer = it.buy * ratio, diff = perBase - lastPer;
+    const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
+    html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(base)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
+      + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
+      + `</div>`;
+  } else if (it && f){
+    html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
   }
   box.innerHTML = html;
 }
@@ -1151,7 +1152,15 @@ sugBox.addEventListener('pointerdown', e => {
   pick(x, input);
   sugQuiet = false;
 });
-window.addEventListener('scroll', hideSug, true);
+// When the page scrolls (for example when the keyboard opens), keep the list under its box.
+function placeSug(){
+  if (sugBox.hidden || !sugInput) return;
+  const r = sugInput.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) return hideSug();
+  Object.assign(sugBox.style, {top: (r.bottom + 4) + 'px', left: r.left + 'px', width: r.width + 'px'});
+}
+window.addEventListener('scroll', placeSug, true);
+window.addEventListener('resize', placeSug);
 function bindSuggest(input, getList, onPick){
   const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick); };
   input.addEventListener('input', run);
