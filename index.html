@@ -181,6 +181,19 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   </section>
 
   <section class="panel">
+    <div class="panel-head">
+      <h2>تقرير الشهر</h2>
+      <input type="month" id="mMonth" class="sel" aria-label="الشهر">
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span>إجمالي الشراء</span><strong id="mTotal">0</strong></div>
+      <div class="kpi"><span>عدد الفواتير</span><strong id="mCount">0</strong></div>
+      <div class="kpi"><span>عدد الأصناف</span><strong id="mItems">0</strong></div>
+    </div>
+    <div class="list" id="mList"></div>
+  </section>
+
+  <section class="panel">
     <div class="panel-head"><h2>ملفات</h2></div>
     <div class="tools">
       <button class="btn" id="btnStarter" type="button">أضف أصناف الشيت</button>
@@ -671,10 +684,36 @@ function renderDatalist(){
   $('#buyItems').innerHTML = [...items].sort(byName).map(i => `<option value="${esc(labelOf(i))}"></option>`).join('');
 }
 
+function renderMonth(){
+  const m = $('#mMonth').value || todayISO().slice(0, 7);
+  const list = buys.filter(b => (b.date || '').startsWith(m));
+  const total = list.reduce((s, b) => s + totalOf(b), 0);
+  const byItem = new Map();
+  list.forEach(b => {
+    const it = itemById(b.itemId);
+    const cur = byItem.get(b.itemId) || {name: it ? it.name : (b.item || 'صنف محذوف'), unit: it ? it.unit : b.unit, qty: 0, spend: 0, count: 0};
+    cur.qty += b.qty;          // stored in the item's own unit
+    cur.spend += totalOf(b);
+    cur.count++;
+    byItem.set(b.itemId, cur);
+  });
+  const rows = [...byItem.values()].sort((a, b) => b.spend - a.spend);
+  $('#mTotal').textContent = fmt(total);
+  $('#mCount').textContent = fmt(list.length);
+  $('#mItems').textContent = fmt(rows.length);
+  $('#mList').innerHTML = rows.length
+    ? rows.map(r => `<article class="card">
+        <div class="row-main"><strong>${esc(r.name)}</strong><span class="amount">${fmt(r.spend)} جنيه</span></div>
+        <div class="meta">اتشري ${fmt(r.qty)} ${esc(r.unit)} في ${r.count} ${r.count === 1 ? 'فاتورة' : 'فواتير'}</div>
+      </article>`).join('')
+    : '<div class="empty">مفيش شراء في الشهر ده.</div>';
+}
+
 function renderAll(){
   renderKpis();
   renderItems();
   renderBuys();
+  renderMonth();
   renderDatalist();
 }
 
@@ -984,6 +1023,8 @@ $('#buyList').addEventListener('click', e => {
 
 $('#q').addEventListener('input', renderItems);
 $('#bq').addEventListener('input', renderBuys);
+$('#mMonth').value = todayISO().slice(0, 7);
+$('#mMonth').addEventListener('input', renderMonth);
 $('#bFrom').addEventListener('input', renderBuys);
 $('#bTo').addEventListener('input', renderBuys);
 $('#bClear').addEventListener('click', () => {
