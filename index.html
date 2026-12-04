@@ -222,6 +222,10 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
         <select id="bUnit"></select>
       </div>
     </div>
+    <div class="field" id="packRow" hidden>
+      <label for="bPack" id="bPackLbl">كام قطعة في الوحدة دي؟</label>
+      <input id="bPack" type="number" inputmode="decimal" min="0" step="any">
+    </div>
     <div class="field">
       <label for="bTotal">إجمالي الفاتورة (كل المبلغ اللي دفعته)</label>
       <input id="bTotal" type="number" inputmode="decimal" min="0" step="any" required>
@@ -254,58 +258,116 @@ const SUPABASE_URL = 'https://oxarmvpwgcofrnelculu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_PeLym4mVhhfVvLSbFMxhgA_hjGxZrKv';
 const ALERT_PCT = 10; // price change (%) that gets a warning badge
 
-// Small adapter: Firestore-like API on top of one Supabase table "docs" (collection, id, data).
+// Offline-first adapter: Firestore-like API on top of one Supabase table "docs" (collection, id, data).
+// Screens read the last copy saved on this phone plus any changes still waiting to be sent.
+// Changes are queued locally and sent to Supabase as soon as there is a connection.
 function makeDB(sb){
   const T = 'docs';
+  const CACHE_KEY = 'mawlana-cache-v1', QUEUE_KEY = 'mawlana-queue-v1';
   const listeners = {};
-  async function fetchCol(col){
-    const {data, error} = await sb.from(T).select('id,data').eq('collection', col);
-    if (error) throw error;
-    return data.map(r => ({id: r.id, exists: true, data: () => r.data}));
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let remote = load(CACHE_KEY, {});   // {collection: [{id, data}]} as last seen on the server
+  let queue = load(QUEUE_KEY, []);    // [{op, col, id, data, fails}] waiting to be sent, in order
+  const isNetwork = e => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|network/i.test(String(e?.message || e));
+
+  // What the screen shows: last server copy with queued changes applied on top.
+  function view(col){
+    const m = new Map((remote[col] || []).map(d => [d.id, d.data]));
+    for (const q of queue){
+      if (q.col !== col) continue;
+      if (q.op === 'delete') m.delete(q.id);
+      else if (q.op === 'set') m.set(q.id, q.data);
+      else if (q.op === 'update' && m.has(q.id)) m.set(q.id, {...m.get(q.id), ...q.data});
+    }
+    return [...m].map(([id, data]) => ({id, exists: true, data: () => data}));
   }
-  function notify(col){
-    (listeners[col] || []).forEach(l => fetchCol(col).then(docs => l.cb({docs})).catch(err => l.err && l.err(err)));
+  function deliver(col){
+    (listeners[col] || []).forEach(l => { try { l.cb({docs: view(col)}); } catch (e) {} });
   }
+  // Pull the latest copy from the server. If there is no connection, the saved copy stays.
+  async function refresh(col){
+    try {
+      const {data, error} = await sb.from(T).select('id,data').eq('collection', col);
+      if (error) throw error;
+      remote[col] = data.map(r => ({id: r.id, data: r.data}));
+      save(CACHE_KEY, remote);
+    } catch (e) { /* offline or failed: keep what is saved */ }
+    deliver(col);
+  }
+  async function sendOp(op){
+    if (op.op === 'set'){
+      const {error} = await sb.from(T).upsert({collection: op.col, id: op.id, data: op.data});
+      if (error) throw error;
+    } else if (op.op === 'update'){
+      const {data: cur, error: e1} = await sb.from(T).select('data').eq('collection', op.col).eq('id', op.id).single();
+      if (e1) throw e1;
+      const {error} = await sb.from(T).update({data: {...cur.data, ...op.data}}).eq('collection', op.col).eq('id', op.id);
+      if (error) throw error;
+    } else {
+      const {error} = await sb.from(T).delete().eq('collection', op.col).eq('id', op.id);
+      if (error) throw error;
+    }
+  }
+  let flushing = false;
+  async function flush(){
+    if (flushing || !queue.length) return;
+    flushing = true;
+    const touched = new Set();
+    try {
+      while (queue.length){
+        const op = queue[0];
+        try {
+          await sendOp(op);
+          touched.add(op.col);
+          queue.shift(); save(QUEUE_KEY, queue);
+        } catch (e){
+          if (isNetwork(e)) break;           // no connection: try again later
+          op.fails = (op.fails || 0) + 1;    // rejected by the server: give up after 5 tries
+          if (op.fails >= 5){ queue.shift(); }
+          save(QUEUE_KEY, queue);
+          break;
+        }
+      }
+    } finally { flushing = false; }
+    for (const c of touched) await refresh(c);
+  }
+  function enqueue(op){
+    queue.push(op); save(QUEUE_KEY, queue);
+    deliver(op.col);
+    flush();
+  }
+
+  window.addEventListener('online', () => flush());
+  setInterval(() => flush(), 20000);
+
   sb.channel('docs-changes')
     .on('postgres_changes', {event: '*', schema: 'public', table: T}, p => {
       const col = (p.new && p.new.collection) || (p.old && p.old.collection);
-      if (col) notify(col); else Object.keys(listeners).forEach(notify);
+      if (col) refresh(col); else Object.keys(listeners).forEach(refresh);
     })
     .subscribe();
+
   return {
     collection(col){
       return {
         doc(id){
           return {
-            async set(data){
-              const {error} = await sb.from(T).upsert({collection: col, id, data});
-              if (error) throw error;
-              notify(col);
-            },
-            async update(patch){
-              const {data: cur, error: e1} = await sb.from(T).select('data').eq('collection', col).eq('id', id).single();
-              if (e1) throw e1;
-              const {error} = await sb.from(T).update({data: {...cur.data, ...patch}}).eq('collection', col).eq('id', id);
-              if (error) throw error;
-              notify(col);
-            },
-            async delete(){
-              const {error} = await sb.from(T).delete().eq('collection', col).eq('id', id);
-              if (error) throw error;
-              notify(col);
-            }
+            async set(data){ enqueue({op: 'set', col, id, data}); },
+            async update(patch){ enqueue({op: 'update', col, id, data: patch}); },
+            async delete(){ enqueue({op: 'delete', col, id}); }
           };
         },
-        onSnapshot(cb, err){
-          (listeners[col] = listeners[col] || []).push({cb, err});
-          fetchCol(col).then(docs => cb({docs})).catch(e => err && err(e));
+        onSnapshot(cb){
+          (listeners[col] = listeners[col] || []).push({cb});
+          deliver(col);
+          refresh(col);
           return () => {};
         }
       };
     }
   };
 }
-
 
 const I = 'items', B = 'buys';
 const UNITS = ['قطعة', 'كيلو', 'جرام', 'لتر', 'علبة', 'كرتونة', 'شيكارة', 'زجاجة'];
@@ -385,13 +447,18 @@ function confirmTap(btn, fn){
 // Weights convert between جرام and كيلو. Everything else is bought in the item's own unit.
 function unitChoices(it){
   if (!it) return UNITS;
-  return WEIGHT[it.unit] ? Object.keys(WEIGHT) : [it.unit];
+  if (WEIGHT[it.unit]) return Object.keys(WEIGHT);
+  return [it.unit, ...UNITS.filter(u => u !== it.unit && !WEIGHT[u])];
 }
-// How many of the item's unit one purchase unit is worth (null = can't convert).
-function factorFor(it, pu){
+// A package unit (كرتونة, علبة...) needs to know how many of the item's unit it holds.
+function packNeeded(it, pu){
+  return !!it && pu !== it.unit && !(WEIGHT[pu] && WEIGHT[it.unit]);
+}
+// How many of the item's unit one purchase unit is worth (null = can't tell yet).
+function factorFor(it, pu, pack){
   if (!it || pu === it.unit) return 1;
   if (WEIGHT[pu] && WEIGHT[it.unit]) return WEIGHT[pu] / WEIGHT[it.unit];
-  return null;
+  return pack > 0 ? pack : null;
 }
 function normUnit(u){
   const s = norm(u).toLowerCase();
@@ -635,11 +702,20 @@ function refreshUnitChoices(it, preferred){
   sel.disabled = choices.length === 1 && !!it;
 }
 
+function updatePackRow(){
+  const it = findItemByText($('#bItem').value);
+  const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
+  const need = packNeeded(it, unit);
+  $('#packRow').hidden = !need;
+  if (need) $('#bPackLbl').textContent = `كام ${it.unit} في ${unit}؟`;
+}
 function updateBuySummary(){
   const it = findItemByText($('#bItem').value);
   const q = toNum($('#bQty').value), total = toNum($('#bTotal').value);
   const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
-  const f = factorFor(it, unit);
+  updatePackRow();
+  const pack = numOrNull($('#bPack').value);
+  const f = factorFor(it, unit, pack);
   const box = $('#buySum');
   if (!(q > 0) || !Number.isFinite(total)){
     box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
@@ -647,6 +723,8 @@ function updateBuySummary(){
   }
   const per = total / q;
   let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
+  if (it && f && packNeeded(it, unit))
+    html += `<div>سعر ${esc(it.unit)} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
   if (it && f){
     const sellBase = numOrNull($('#bSell').value) ?? it.sell;
     if (sellBase != null){
@@ -683,6 +761,8 @@ function openBuy(itemId, bid){
   $('#bTotal').value = b ? +totalOf(b).toFixed(2) : '';
   $('#bPrice').value = (b && enteredQty(b)) ? +(totalOf(b) / enteredQty(b)).toFixed(4) : '';
   $('#bSell').value = (it && it.sell != null) ? it.sell : '';
+  const bu = b ? (b.entered?.unit || (it && it.unit)) : null;
+  $('#bPack').value = (b && it && packNeeded(it, bu) && enteredQty(b)) ? +(b.qty / enteredQty(b)).toFixed(4) : '';
   refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
   updateBuySummary();
   $('#buyMsg').textContent = '';
@@ -709,7 +789,13 @@ $('#bPrice').addEventListener('input', () => {
   updateBuySummary();
 });
 $('#bSell').addEventListener('input', updateBuySummary);
-$('#bUnit').addEventListener('change', updateBuySummary);
+$('#bUnit').addEventListener('change', () => {
+  const it = findItemByText($('#bItem').value);
+  const u = $('#bUnit').value;
+  $('#bPack').value = (it && it.packs && it.packs[u]) || '';
+  updateBuySummary();
+});
+$('#bPack').addEventListener('input', updateBuySummary);
 
 $('#formBuy').addEventListener('submit', async e => {
   e.preventDefault();
@@ -727,8 +813,13 @@ $('#formBuy').addEventListener('submit', async e => {
   const unit = $('#bUnit').value || 'قطعة';
 
   let it = findItemByText(text);
-  const f = factorFor(it, unit);
-  if (!f) return msg('الوحدة دي مش مناسبة للصنف ده. اختار الوحدة الأصلية للصنف.');
+  const pack = numOrNull($('#bPack').value);
+  const f = factorFor(it, unit, pack);
+  if (!f){
+    if (packNeeded(it, unit)) return msg(`اكتب كام ${it.unit} في ${unit}.`);
+    return msg('الوحدة دي مش مناسبة للصنف ده. اختار الوحدة الأصلية للصنف.');
+  }
+  const packCount = packNeeded(it, unit) ? f : null;
   if (it && inv && buys.some(x => x.id !== editBuyId && x.itemId === it.id && String(x.inv || '') === inv && x.date === date))
     return msg('الفاتورة دي مسجلة قبل كده لنفس الصنف وبنفس التاريخ. غيّر رقمها أو التاريخ.');
 
@@ -748,7 +839,7 @@ $('#formBuy').addEventListener('submit', async e => {
     const rec = {
       itemId: it.id, item: it.name, unit: it.unit, date, inv,
       qty: qtyBase, buy: total / qtyBase, total,
-      entered: {qty: q, unit, price: total / q}, ts: Date.now()
+      entered: {qty: q, unit, price: total / q, pack: packCount}, ts: Date.now()
     };
     const affected = new Set([it.id]);
     let list;
@@ -763,6 +854,8 @@ $('#formBuy').addEventListener('submit', async e => {
       list = [...buys, {...rec, id}];
     }
     for (const id of affected) await refreshItemPrice(id, list);
+    if (packCount && (it.packs || {})[unit] !== packCount)
+      await db.collection(I).doc(it.id).update({packs: {...(it.packs || {}), [unit]: packCount}});
     if (sellTyped !== null && sellTyped !== it.sell)
       await db.collection(I).doc(it.id).update({sell: sellTyped});
 
@@ -1042,6 +1135,9 @@ $('#importFile').addEventListener('change', async e => {
     renderAll();
   }, err => toast(errText(err)));
   renderAll();
+  window.addEventListener('offline', () => toast('أنت أوفلاين. التسجيل هيتحفظ على الموبايل وهيتبعت أول ما النت يرجع.'));
+  window.addEventListener('online', () => toast('النت رجع. بنبعت التعديلات.', true));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>
