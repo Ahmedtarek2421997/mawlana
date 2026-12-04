@@ -451,13 +451,20 @@ function unitChoices(it){
   return [it.unit, ...UNITS.filter(u => u !== it.unit && !WEIGHT[u])];
 }
 // A package unit (كرتونة, علبة...) needs to know how many of the item's unit it holds.
+const PACK_UNITS = ['علبة', 'كرتونة', 'شيكارة', 'زجاجة'];
+function baseUnit(it, pu){
+  if (it) return it.unit;
+  return PACK_UNITS.includes(pu) ? 'قطعة' : pu;
+}
 function packNeeded(it, pu){
-  return !!it && pu !== it.unit && !(WEIGHT[pu] && WEIGHT[it.unit]);
+  const base = baseUnit(it, pu);
+  return pu !== base && !(WEIGHT[pu] && WEIGHT[base]);
 }
 // How many of the item's unit one purchase unit is worth (null = can't tell yet).
 function factorFor(it, pu, pack){
-  if (!it || pu === it.unit) return 1;
-  if (WEIGHT[pu] && WEIGHT[it.unit]) return WEIGHT[pu] / WEIGHT[it.unit];
+  const base = baseUnit(it, pu);
+  if (pu === base) return 1;
+  if (WEIGHT[pu] && WEIGHT[base]) return WEIGHT[pu] / WEIGHT[base];
   return pack > 0 ? pack : null;
 }
 function normUnit(u){
@@ -707,7 +714,7 @@ function updatePackRow(){
   const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
   const need = packNeeded(it, unit);
   $('#packRow').hidden = !need;
-  if (need) $('#bPackLbl').textContent = `كام ${it.unit} في ${unit}؟`;
+  if (need) $('#bPackLbl').textContent = `كام ${baseUnit(it, unit)} في ${unit}؟`;
 }
 function updateBuySummary(){
   const it = findItemByText($('#bItem').value);
@@ -723,8 +730,8 @@ function updateBuySummary(){
   }
   const per = total / q;
   let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
-  if (it && f && packNeeded(it, unit))
-    html += `<div>سعر ${esc(it.unit)} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
+  if (f && packNeeded(it, unit))
+    html += `<div>سعر ${esc(baseUnit(it, unit))} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
   if (it && f){
     const sellBase = numOrNull($('#bSell').value) ?? it.sell;
     if (sellBase != null){
@@ -816,7 +823,7 @@ $('#formBuy').addEventListener('submit', async e => {
   const pack = numOrNull($('#bPack').value);
   const f = factorFor(it, unit, pack);
   if (!f){
-    if (packNeeded(it, unit)) return msg(`اكتب كام ${it.unit} في ${unit}.`);
+    if (packNeeded(it, unit)) return msg(`اكتب كام ${baseUnit(it, unit)} في ${unit}.`);
     return msg('الوحدة دي مش مناسبة للصنف ده. اختار الوحدة الأصلية للصنف.');
   }
   const packCount = packNeeded(it, unit) ? f : null;
@@ -827,7 +834,8 @@ $('#formBuy').addEventListener('submit', async e => {
   try {
     let createdNew = false;
     if (!it){
-      const rec = {name: text, unit, sell: null, buy: null, last: '', ts: Date.now()};
+      const rec = {name: text, unit: baseUnit(null, unit), sell: null, buy: null, last: '', ts: Date.now(),
+        packs: packCount ? {[unit]: packCount} : {}};
       const id = genId();
       await db.collection(I).doc(id).set(rec);
       it = {id, ...rec};
