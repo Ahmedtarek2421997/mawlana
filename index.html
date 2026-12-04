@@ -595,15 +595,35 @@ function compareItems(a, b){
 }
 const cmpDesc = (x, y) => x === y ? 0 : (y > x ? 1 : -1);
 
+// ---------- search: ignores spelling marks and hamza/ya/ta-marbuta differences, any word order ----------
+function normAr(s){
+  return String(s ?? '').toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\s+/g, ' ').trim();
+}
+// 3: name starts with the search, 2: a word in the name starts with it, 1: all words appear, 0: no match
+function searchScore(name, q){
+  const words = normAr(q).split(' ').filter(Boolean);
+  if (!words.length) return 1;
+  const h = normAr(name);
+  if (h.startsWith(words.join(' '))) return 3;
+  if (!words.every(w => h.includes(w))) return 0;
+  return h.split(' ').some(w => w.startsWith(words[0])) ? 2 : 1;
+}
+
 function renderItems(){
-  const q = norm($('#q').value).toLowerCase();
+  const q = norm($('#q').value);
   const list = items
-    .filter(i => (!q || i.name.toLowerCase().includes(q)) && passesFilter(i))
-    .sort(compareItems);
+    .map(i => ({i, s: searchScore(i.name, q)}))
+    .filter(x => x.s > 0 && passesFilter(x.i))
+    .sort((a, b) => (q ? b.s - a.s : 0) || compareItems(a.i, b.i))
+    .map(x => x.i);
   $('#itemCount').textContent = list.length ? `${list.length} صنف` : '';
   $('#itemList').innerHTML = list.length
     ? list.map(itemCard).join('')
-    : `<div class="empty">${items.length ? 'مفيش صنف بالاسم ده.' : 'ما فيش أصناف لسه. ضيف صنف جديد، أو أضف أصناف الشيت من تحت.'}</div>`;
+    : `<div class="empty">${!items.length ? 'ما فيش أصناف لسه. ضيف صنف جديد، أو أضف أصناف الشيت من تحت.' : q ? 'مفيش صنف بالاسم ده. تقدر تضيفه من "صنف جديد".' : 'مفيش صنف بالشروط دي.'}</div>`;
 }
 
 function buyRow(b){
@@ -1207,17 +1227,27 @@ sugBox.addEventListener('pointerdown', e => {
   pick(x, input);
   sugQuiet = false;
 });
-window.addEventListener('scroll', hideSug, true);
+// When the page scrolls (for example when the keyboard opens), keep the list under its box.
+function placeSug(){
+  if (sugBox.hidden || !sugInput) return;
+  const r = sugInput.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) return hideSug();
+  Object.assign(sugBox.style, {top: (r.bottom + 4) + 'px', left: r.left + 'px', width: r.width + 'px'});
+}
+window.addEventListener('scroll', placeSug, true);
+window.addEventListener('resize', placeSug);
 function bindSuggest(input, getList, onPick){
   const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick); };
   input.addEventListener('input', run);
   input.addEventListener('focus', run);
   input.addEventListener('blur', () => setTimeout(() => { if (sugInput === input) hideSug(); }, 200));
 }
-const matchItems = q => [...items]
-  .filter(i => !q || i.name.toLowerCase().includes(q) || labelOf(i).toLowerCase().includes(q))
-  .sort(byName)
-  .map(i => ({label: labelOf(i), item: i}));
+const matchItems = q => items
+  .map(i => ({i, s: searchScore(i.name, q)}))
+  .filter(x => x.s > 0)
+  .sort((a, b) => b.s - a.s || byName(a.i, b.i))
+  .slice(0, 30)
+  .map(x => ({label: labelOf(x.i), item: x.i}));
 // Purchase form: pick the item, it fills "name (unit)" and the unit list follows.
 bindSuggest($('#bItem'), matchItems, (x, input) => {
   input.value = x.label;
