@@ -62,7 +62,10 @@ h1{font-size:22px; margin:0}
 .chip.on{background:var(--brand); border-color:var(--brand); color:#fff}
 .sort{height:38px; border:1px solid var(--line); border-radius:10px; padding:0 10px; font:inherit; background:var(--card); color:var(--ink)}
 .undo{background:none; border:0; color:#9fe0c8; font:inherit; font-weight:700; cursor:pointer; margin-inline-start:10px; padding:0}
-.search:focus, .field input:focus, .field select:focus, .sort:focus{outline:2px solid var(--brand); outline-offset:1px}
+.search:focus, .sugbox{position:fixed; z-index:30; list-style:none; margin:0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.15); max-height:260px; overflow:auto}
+.sugbox li{padding:11px 12px; border-radius:8px; cursor:pointer; font-size:15px}
+.sugbox li:active, .sugbox li:hover{background:var(--soft)}
+.field input:focus, .field select:focus, .sort:focus{outline:2px solid var(--brand); outline-offset:1px}
 .card{box-shadow:var(--shadow); transition:border-color .15s, transform .15s}
 .card:hover{border-color:#c9d1cb}
 .gain{color:var(--gain)}
@@ -198,7 +201,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <h2 id="dlgBuyTitle">فاتورة شراء جديدة</h2>
     <div class="field">
       <label for="bItem">الصنف</label>
-      <input id="bItem" type="text" list="buyItems" required placeholder="اكتب أول حروف الاسم">
+      <input id="bItem" type="text" required placeholder="اكتب أول حروف الاسم">
       <datalist id="buyItems"></datalist>
       <p class="hint">لو الصنف مش موجود، هيتضاف تلقائي.</p>
     </div>
@@ -1121,6 +1124,54 @@ $('#importFile').addEventListener('change', async e => {
   e.target.value = '';
   if (f) await importFile(f);
 });
+
+// ---------- suggestions: our own list, so it shows on every phone ----------
+const sugBox = document.createElement('ul');
+sugBox.className = 'sugbox';
+sugBox.hidden = true;
+let sugInput = null, sugPick = null, sugList = [], sugQuiet = false;
+function showSug(input, list, onPick){
+  sugInput = input; sugPick = onPick; sugList = list;
+  if (!list.length) return hideSug();
+  const host = input.closest('dialog') || document.body;
+  if (sugBox.parentNode !== host) host.appendChild(sugBox);
+  sugBox.innerHTML = list.slice(0, 8).map((x, i) => `<li data-i="${i}">${esc(x.label)}</li>`).join('');
+  const r = input.getBoundingClientRect();
+  Object.assign(sugBox.style, {top: (r.bottom + 4) + 'px', left: r.left + 'px', width: r.width + 'px'});
+  sugBox.hidden = false;
+}
+function hideSug(){ sugBox.hidden = true; sugInput = null; }
+sugBox.addEventListener('pointerdown', e => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  e.preventDefault();
+  const x = sugList[+li.dataset.i], input = sugInput, pick = sugPick;
+  hideSug();
+  sugQuiet = true;
+  pick(x, input);
+  sugQuiet = false;
+});
+window.addEventListener('scroll', hideSug, true);
+function bindSuggest(input, getList, onPick){
+  const run = () => { if (!sugQuiet) showSug(input, getList(norm(input.value).toLowerCase()), onPick); };
+  input.addEventListener('input', run);
+  input.addEventListener('focus', run);
+  input.addEventListener('blur', () => setTimeout(() => { if (sugInput === input) hideSug(); }, 200));
+}
+const matchItems = q => [...items]
+  .filter(i => !q || i.name.toLowerCase().includes(q) || labelOf(i).toLowerCase().includes(q))
+  .sort(byName)
+  .map(i => ({label: labelOf(i), item: i}));
+// Purchase form: pick the item, it fills "name (unit)" and the unit list follows.
+bindSuggest($('#bItem'), matchItems, (x, input) => {
+  input.value = x.label;
+  input.dispatchEvent(new Event('input'));
+});
+// Search boxes: pick the name, the list below filters.
+['#q', '#bq'].forEach(sel => bindSuggest($(sel), matchItems, (x, input) => {
+  input.value = x.item.name;
+  input.dispatchEvent(new Event('input'));
+}));
 
 // ---------- start ----------
 (async () => {
