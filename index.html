@@ -226,6 +226,16 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <label for="bTotal">إجمالي الفاتورة (كل المبلغ اللي دفعته)</label>
       <input id="bTotal" type="number" inputmode="decimal" min="0" step="any" required>
     </div>
+    <div class="two">
+      <div class="field">
+        <label for="bPrice">سعر الوحدة (تقدر تعدله)</label>
+        <input id="bPrice" type="number" inputmode="decimal" min="0" step="any">
+      </div>
+      <div class="field">
+        <label for="bSell">سعر البيع للوحدة</label>
+        <input id="bSell" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري">
+      </div>
+    </div>
     <div class="sum" id="buySum"></div>
     <div class="msg" id="buyMsg" role="alert"></div>
     <div class="dlg-actions">
@@ -616,8 +626,9 @@ function updateBuySummary(){
   const per = total / q;
   let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
   if (it && f){
-    if (it.sell != null){
-      const sellPer = it.sell * f, profitPer = sellPer - per;
+    const sellBase = numOrNull($('#bSell').value) ?? it.sell;
+    if (sellBase != null){
+      const sellPer = sellBase * f, profitPer = sellPer - per;
       html += `<div class="sum-profit">سعر البيع: ${fmt(sellPer)} جنيه لكل ${esc(unit)} · الربح لكل ${esc(unit)}: <strong class="${profitPer >= 0 ? 'gain' : 'loss'}">${fmt(profitPer)} جنيه</strong></div>`;
     } else {
       html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
@@ -648,6 +659,8 @@ function openBuy(itemId, bid){
   $('#bInv').value = b ? (b.inv || '') : '';
   $('#bQty').value = b ? enteredQty(b) : '';
   $('#bTotal').value = b ? +totalOf(b).toFixed(2) : '';
+  $('#bPrice').value = (b && enteredQty(b)) ? +(totalOf(b) / enteredQty(b)).toFixed(4) : '';
+  $('#bSell').value = (it && it.sell != null) ? it.sell : '';
   refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
   updateBuySummary();
   $('#buyMsg').textContent = '';
@@ -657,10 +670,23 @@ function openBuy(itemId, bid){
 
 $('#bItem').addEventListener('input', () => {
   const it = findItemByText($('#bItem').value);
+  if (it && document.activeElement !== $('#bSell')) $('#bSell').value = it.sell ?? '';
   refreshUnitChoices(it, $('#bUnit').value);
   updateBuySummary();
 });
-['#bQty', '#bTotal', '#bUnit'].forEach(sel => $(sel).addEventListener('input', updateBuySummary));
+function syncPriceFromTotal(){
+  const q = toNum($('#bQty').value), t = toNum($('#bTotal').value);
+  if (document.activeElement !== $('#bPrice'))
+    $('#bPrice').value = (q > 0 && Number.isFinite(t)) ? +(t / q).toFixed(4) : '';
+}
+$('#bQty').addEventListener('input', () => { syncPriceFromTotal(); updateBuySummary(); });
+$('#bTotal').addEventListener('input', () => { syncPriceFromTotal(); updateBuySummary(); });
+$('#bPrice').addEventListener('input', () => {
+  const q = toNum($('#bQty').value), p = toNum($('#bPrice').value);
+  if (q > 0 && Number.isFinite(p)) $('#bTotal').value = +(q * p).toFixed(2);
+  updateBuySummary();
+});
+$('#bSell').addEventListener('input', updateBuySummary);
 $('#bUnit').addEventListener('change', updateBuySummary);
 
 $('#formBuy').addEventListener('submit', async e => {
@@ -672,6 +698,8 @@ $('#formBuy').addEventListener('submit', async e => {
   const q = toNum($('#bQty').value), total = toNum($('#bTotal').value);
   if (!(q > 0)) return msg('الكمية لازم تكون أكبر من صفر.');
   if (!(total >= 0)) return msg('اكتب إجمالي الفاتورة كرقم.');
+  const sellTyped = numOrNull($('#bSell').value);
+  if (sellTyped !== null && sellTyped < 0) return msg('سعر البيع لازم يكون رقم موجب.');
   const date = $('#bDate').value || todayISO();
   const inv = norm($('#bInv').value);
   const unit = $('#bUnit').value || 'قطعة';
@@ -713,6 +741,8 @@ $('#formBuy').addEventListener('submit', async e => {
       list = [...buys, {...rec, id}];
     }
     for (const id of affected) await refreshItemPrice(id, list);
+    if (sellTyped !== null && sellTyped !== it.sell)
+      await db.collection(I).doc(it.id).update({sell: sellTyped});
 
     $('#dlgBuy').close();
     toast(`اتسجلت الفاتورة: ${fmt(total)} جنيه.` + (createdNew ? ' الصنف اتضاف دلوقتي، ضيف سعر بيعه من قايمة الأصناف.' : ''), true);
