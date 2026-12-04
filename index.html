@@ -2,246 +2,255 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>سجل فواتير مولانا</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>محل عطاره مولانا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#ffffff; --surface:#ffffff; --ink:#111827; --muted:#6b7280;
-  --line:#e5e7eb; --accent:#1f6f5c; --accent-ink:#ffffff; --loss:#b91c1c; --gain:#15803d; --warn:#b45309;
-  color-scheme:light;
+  --bg:#f4f5f2; --card:#ffffff; --ink:#1b211e; --muted:#6a736e; --line:#e2e6e1;
+  --brand:#1f4d43; --accent-ink:#1f4d43; --gain:#17784a; --loss:#b42318; --warn:#b54708;
+  --soft:var(--soft); --tint:var(--tint); --gain-bg:var(--gain-bg); --loss-bg:var(--loss-bg); --warn-bg:var(--warn-bg);
+  --shadow:0 1px 2px rgba(20,30,25,.06);
 }
-:root[data-theme="dark"]{
-  --bg:#161a18; --surface:#1e2420; --ink:#e9ebe6; --muted:#9aa39d;
-  --line:#2e3631; --accent:#7fb9a6; --accent-ink:#10201a; --loss:#e0826f; --gain:#7fb9a6; --warn:#e3b65c;
-  color-scheme:dark;
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101412; --card:#18201c; --ink:#e8efeb; --muted:#97a39d; --line:#2b3530;
+    --brand:#2c6b5d; --accent-ink:#8fd6c2; --gain:#5fd39a; --loss:#ff8a7a; --warn:#f5b651;
+    --soft:#1e2622; --tint:#1a2a24; --gain-bg:#173427; --loss-bg:#3a1f1b; --warn-bg:#3a2e15;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
 }
 *{box-sizing:border-box}
-html{scroll-padding-top:12px}
-body{
-  margin:0; background:var(--bg); color:var(--ink);
-  font-family:"Cairo",system-ui,sans-serif; font-size:15px; line-height:1.6;
-  padding:16px max(16px, env(safe-area-inset-right,0px)) 32px max(16px, env(safe-area-inset-left,0px));
+[hidden]{display:none !important}
+body{margin:0; background:var(--bg); color:var(--ink); font-family:Cairo, system-ui, sans-serif; line-height:1.55; font-size:15px}
+.wrap{max-width:980px; margin:0 auto; padding:16px}
+.top{display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:16px}
+h1{font-size:22px; margin:0}
+.sub{color:var(--muted); margin:2px 0 0; font-size:14px}
+.actions{display:flex; gap:8px; flex-wrap:wrap}
+.btn{font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:10px 14px; min-height:44px; cursor:pointer}
+.btn:hover{border-color:#c9d1cb}
+.btn.primary{background:var(--brand); border-color:var(--brand); color:#fff}
+.btn.accent{color:var(--accent-ink); border-color:var(--accent-ink)}
+.btn.small{min-height:36px; padding:6px 12px; font-size:14px}
+.btn.danger{color:var(--loss); border-color:#f1c7c3}
+.btn:disabled{opacity:.55; cursor:not-allowed}
+.kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px}
+.kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px}
+.kpi span{display:block; color:var(--muted); font-size:13px}
+.kpi strong{font-size:22px}
+.panel{margin-bottom:26px}
+.panel-head{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px}
+.panel-head h2{font-size:17px; margin:0}
+.search{flex:1; min-width:180px; max-width:360px; height:44px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font:inherit; background:var(--card); color:var(--ink)}
+.count{color:var(--muted); font-size:13px}
+.grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:12px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px}
+.card header{display:flex; justify-content:space-between; gap:8px; align-items:flex-start}
+.card h3{margin:0; font-size:16px}
+.unit{color:var(--muted); font-size:13px}
+.badge{font-size:12px; border-radius:999px; padding:2px 9px; white-space:nowrap}
+.badge.up{background:var(--warn-bg); color:var(--warn)}
+.badge.down{background:var(--gain-bg); color:var(--gain)}
+.prices{display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:8px; margin-top:12px}
+.prices > div{background:var(--soft); border-radius:10px; padding:8px 10px}
+.prices span{display:block; color:var(--muted); font-size:12px}
+.prices strong{font-size:17px}
+.prices em{display:block; font-style:normal; font-size:12px; color:var(--muted)}
+.prices .profit.pos{background:var(--gain-bg)}
+.prices .profit.pos strong{color:var(--gain)}
+.prices .profit.neg{background:var(--loss-bg)}
+.prices .profit.neg strong{color:var(--loss)}
+.sum-profit{margin-top:6px; font-size:14px}
+.toolbar{display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:12px}
+.chips{display:flex; gap:6px; flex-wrap:wrap}
+.chip{font:inherit; font-size:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:6px 12px; cursor:pointer}
+.chip.on{background:var(--brand); border-color:var(--brand); color:#fff}
+.sort{height:38px; border:1px solid var(--line); border-radius:10px; padding:0 10px; font:inherit; background:var(--card); color:var(--ink)}
+.undo{background:none; border:0; color:#9fe0c8; font:inherit; font-weight:700; cursor:pointer; margin-inline-start:10px; padding:0}
+.search:focus, .field input:focus, .field select:focus, .sort:focus{outline:2px solid var(--brand); outline-offset:1px}
+.card{box-shadow:var(--shadow); transition:border-color .15s, transform .15s}
+.card:hover{border-color:#c9d1cb}
+.gain{color:var(--gain)}
+.loss{color:var(--loss)}
+.note{color:var(--muted); font-size:13px; margin:10px 0 0}
+.row-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+.buy-list{display:grid; gap:8px}
+.buy-top{display:flex; justify-content:space-between; gap:8px}
+.amount{font-weight:700}
+.buy-meta{color:var(--muted); font-size:13px; margin-top:4px}
+.empty{background:var(--card); border:1px dashed var(--line); border-radius:12px; padding:18px; color:var(--muted); text-align:center}
+.tools{display:flex; flex-wrap:wrap; gap:8px}
+.status{position:fixed; bottom:16px; left:50%; transform:translate(-50%, 140%); background:#1b211e; color:#fff; padding:10px 16px; border-radius:10px; transition:transform .25s; max-width:92vw; font-size:14px; z-index:10}
+.status.show{transform:translate(-50%, 0)}
+.status.ok{background:var(--brand)}
+dialog{background:var(--card); border:none; border-radius:16px; padding:0; width:min(520px, 94vw); box-shadow:0 20px 50px rgba(0,0,0,.2); color:var(--ink)}
+dialog::backdrop{background:rgba(20,25,22,.45)}
+.dlg{padding:18px}
+.dlg h2{margin:0 0 14px; font-size:18px}
+.field{display:grid; gap:6px; margin-bottom:12px}
+.field label{font-size:14px; color:var(--muted)}
+.field input, .field select{height:44px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font:inherit; background:var(--card); color:var(--ink); width:100%}
+.two{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.sum{background:var(--tint); border-radius:12px; padding:12px; margin:2px 0 10px; font-size:15px}
+.sum-note{color:var(--muted); font-size:13px; margin-top:6px}
+.msg{color:var(--loss); font-size:14px; min-height:20px; margin:4px 0 0}
+.hint{color:var(--muted); font-size:12px; margin:0}
+.dlg-actions{display:flex; gap:8px; justify-content:flex-end; margin-top:14px}
+@media (max-width:560px){
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .kpi strong{font-size:18px}
+  .two{grid-template-columns:1fr}
+  .actions{width:100%}
+  .actions .btn{flex:1}
 }
-.wrap{max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:16px}
-h1{font-size:22px; margin:0; font-weight:700}
-h2{font-size:16px; margin:0 0 12px; font-weight:700}
-h3{font-size:14px; margin:0 0 8px; font-weight:700}
-.card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0}
-.muted{color:var(--muted); font-size:13px}
-label{display:block; font-size:13px; color:var(--muted); margin-bottom:4px}
-input,select,textarea{
-  width:100%; font:inherit; font-size:16px; color:var(--ink); background:var(--bg);
-  border:1px solid var(--line); border-radius:8px; padding:9px 10px;
-}
-textarea{font-size:13px; min-height:110px; resize:vertical; direction:ltr; text-align:left; font-variant-numeric:tabular-nums}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--accent); outline-offset:1px}
-input[type="file"]{padding:8px; font-size:14px}
-input:disabled,select:disabled,textarea:disabled{opacity:.6}
-button{
-  font:inherit; font-weight:600; cursor:pointer; border-radius:8px;
-  border:1px solid var(--line); background:var(--bg); color:var(--ink); padding:8px 12px;
-}
-button:disabled{opacity:.5; cursor:default}
-button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
-.chip{padding:6px 12px; font-size:13px; border-radius:999px}
-.chip.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
-.form{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px}
-.form .wide{grid-column:1 / -1}
-.row-btns{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
-.msg{min-height:20px; font-size:13px; color:var(--loss); margin-top:4px}
-.msg.ok{color:var(--gain)}
-.preview{font-size:14px; font-variant-numeric:tabular-nums}
-.notice{border:1px dashed var(--accent); border-radius:8px; padding:10px 12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between}
-.stats{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px}
-.stat .v{font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px}
-.bar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px}
-.bar input{max-width:260px}
-.scroll{overflow-x:auto; margin-inline:-16px; padding-inline:16px}
-table{width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums}
-th,td{padding:9px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
-th{font-size:12px; color:var(--muted); font-weight:600}
-td.name{white-space:normal; min-width:120px; font-weight:600}
-td.act{white-space:nowrap}
-td.act button{padding:4px 8px; font-size:12px; margin-inline-start:4px}
-.gain{color:var(--gain); font-weight:700}
-.loss{color:var(--loss); font-weight:700}
-.warn{color:var(--warn); font-weight:700}
-.empty{text-align:center; color:var(--muted); padding:18px 8px}
-.del{color:var(--loss)}
-.armed{background:var(--loss) !important; color:#fff !important; border-color:var(--loss) !important}
-.tag{display:none; font-size:11px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); white-space:nowrap}
-.io{display:grid; grid-template-columns:repeat(auto-fit, minmax(260px,1fr)); gap:16px}
-.more{margin-top:8px}
-.qrow{border-bottom:1px solid var(--line); padding:12px 0; display:flex; flex-direction:column; gap:8px}
-.qrow:last-child{border-bottom:0}
-.qnums{display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; font-variant-numeric:tabular-nums}
-.qnums strong{font-weight:700}
-.hist{border-top:1px solid var(--line); padding-top:12px; margin-top:8px}
-.arow{display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px}
-.arow:last-child{border-bottom:0}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header>
-    <h1>سجل فواتير مولانا</h1>
-    <div class="muted" id="status">جاري تحميل السجل...</div>
+  <header class="top">
+    <div>
+      <h1>محل عطاره مولانا</h1>
+      <p class="sub">الأصناف والأسعار وفواتير الشراء</p>
+    </div>
+    <div class="actions">
+      <button class="btn accent" id="btnNewBuy" type="button">فاتورة شراء</button>
+      <button class="btn primary" id="btnNewItem" type="button">صنف جديد</button>
+    </div>
   </header>
 
-  <section id="legacy" class="notice" hidden>
-    <span>فيه فواتير محفوظة على المتصفح ده من النسخة القديمة.</span>
-    <button type="button" class="primary" id="btnMigrate">نقلها للسجل المشترك</button>
+  <section class="kpis">
+    <div class="kpi"><span>الأصناف</span><strong id="kItems">0</strong></div>
+    <div class="kpi"><span>فواتير الشراء</span><strong id="kBuys">0</strong></div>
+    <div class="kpi"><span>بدون سعر بيع</span><strong id="kNoSell">0</strong></div>
   </section>
 
-  <section class="stats">
-    <div class="card stat"><div class="muted">عدد الأصناف</div><div class="v" id="sumItems">0</div></div>
-    <div class="card stat"><div class="muted">عدد فواتير الشراء</div><div class="v" id="sumBuys">0</div></div>
-    <div class="card stat"><div class="muted">إجمالي المشتريات</div><div class="v" id="sumCost">0</div></div>
-    <div class="card stat"><div class="muted">أصناف ناقصة سعر</div><div class="v" id="sumMissing">0</div></div>
-  </section>
-
-  <section class="card">
-    <div class="bar">
-      <h2 style="margin:0">بحث سريع عن صنف</h2>
-      <input id="quick" type="search" placeholder="اكتب اسم الصنف">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>الأصناف</h2>
+      <span class="count" id="itemCount"></span>
+      <input class="search" id="q" type="search" placeholder="ابحث باسم الصنف" autocomplete="off">
     </div>
-    <div id="quickRes"></div>
-    <div id="quickHist" class="hist" hidden></div>
+    <div class="toolbar">
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="all" type="button">الكل</button>
+        <button class="chip" data-f="nosell" type="button">من غير سعر بيع</button>
+        <button class="chip" data-f="changed" type="button">الأسعار اتغيرت</button>
+      </div>
+      <select id="sort" class="sort" aria-label="ترتيب الأصناف">
+        <option value="name">ترتيب: الاسم</option>
+        <option value="profit">الأعلى ربحاً</option>
+        <option value="rise">أكبر زيادة في السعر</option>
+        <option value="last">الأحدث شراءً</option>
+      </select>
+    </div>
+    <div class="grid" id="itemList"></div>
   </section>
 
-  <section class="card" id="itemCard">
-    <h2 id="itemTitle">صنف جديد</h2>
-    <form id="itemForm" class="form" autocomplete="off">
-      <div class="wide"><label for="i-name">اسم الصنف</label><input id="i-name" type="text" required placeholder="مثال: زيت عطر ورد"></div>
-      <div style="display:none"><label for="i-cat">القسم</label>
-        <select id="i-cat">
-          <option>عطارة</option><option>بقالة</option><option>بيبسي</option><option>أخرى</option>
-        </select>
-      </div>
-      <div><label for="i-unit">الوحدة</label>
-        <select id="i-unit">
-          <option>قطعة</option><option>كيلو</option><option>جرام</option><option>لتر</option><option>علبة</option><option>زجاجة</option><option>كرتونة</option><option>شيكارة</option>
-        </select>
-      </div>
-      <div><label for="i-conv-unit">وحدة كبيرة (اختياري)</label><input id="i-conv-unit" type="text" placeholder="مثال: كرتونة"></div>
-      <div><label for="i-conv-factor">كام وحدة صغيرة فيها</label><input id="i-conv-factor" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 24"></div>
-      <div><label for="i-buy">سعر الشراء (لكل وحدة)</label><input id="i-buy" type="number" inputmode="decimal" min="0" step="any"></div>
-      <div><label for="i-sell">سعر البيع (لكل وحدة)</label><input id="i-sell" type="number" inputmode="decimal" min="0" step="any"></div>
-      <div class="wide preview" id="preview">&nbsp;</div>
-      <div class="wide row-btns">
-        <button class="primary" type="submit" id="btnItemSave">إضافة الصنف</button>
-        <button type="button" id="btnItemCancel" hidden>إلغاء</button>
-      </div>
-      <div id="itemMsg" class="msg wide" role="status"></div>
-    </form>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>آخر فواتير الشراء</h2>
+      <span class="count" id="buyCount"></span>
+      <input class="search" id="bq" type="search" placeholder="ابحث باسم الصنف أو رقم الفاتورة" autocomplete="off">
+    </div>
+    <div class="buy-list" id="buyList"></div>
   </section>
 
-  <section class="card" id="buyCard">
-    <h2>تسجيل شراء</h2>
-    <form id="buyForm" class="form" autocomplete="off">
-      <div class="wide"><label for="b-item">الصنف</label><select id="b-item" required></select></div>
-      <div class="wide preview" id="lastBuy">&nbsp;</div>
-      <div><label for="b-unit">وحدة الشراء</label><select id="b-unit"></select></div>
-      <div><label for="b-date">تاريخ الشراء</label><input id="b-date" type="date" required></div>
-      <div><label for="b-inv">رقم الفاتورة</label><input id="b-inv" type="text" placeholder="اختياري"></div>
-      <div><label for="b-qty">الكمية</label><input id="b-qty" type="number" inputmode="decimal" min="0" step="any" required></div>
-      <div><label for="b-price">سعر الوحدة</label><input id="b-price" type="number" inputmode="decimal" min="0" step="any" required></div>
-      <div class="wide row-btns">
-        <button class="primary" type="submit" id="btnBuy">تسجيل الشراء</button>
-        <span class="muted" id="buyTotal"></span>
-      </div>
-      <div id="buyMsg" class="msg wide" role="status"></div>
-    </form>
-  </section>
-
-  <section class="card">
-    <div class="bar">
-      <h2 style="margin:0">تنبيهات الأسعار</h2>
-      <label style="display:flex; gap:8px; align-items:center; margin:0">
-        <span>لو الزيادة من</span>
-        <input id="alertPct" type="number" min="1" value="10" style="width:90px">
-        <span>% أو أكتر</span>
+  <section class="panel">
+    <div class="panel-head"><h2>ملفات</h2></div>
+    <div class="tools">
+      <button class="btn" id="btnStarter" type="button">أضف أصناف الشيت</button>
+      <label class="btn" style="cursor:pointer">استيراد أصناف (إكسل أو CSV)
+        <input id="importFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
       </label>
-    </div>
-    <div id="alerts"></div>
-    <h3 style="margin-top:16px">الهوامش</h3>
-    <div id="margins"></div>
-  </section>
-
-  <section class="card">
-    <div class="bar">
-      <h2 style="margin:0">الأصناف والأسعار</h2>
-      <div class="row-btns">
-        <input id="search" type="search" placeholder="بحث باسم الصنف" style="max-width:220px">
-        <button type="button" id="btnSeed">إضافة كل المنتجات من الملف</button>
-      </div>
-    </div>
-    <div class="row-btns" id="catFilter" style="display:none"></div>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr><th>الصنف</th><th>الوحدة</th><th>سعر الشراء</th><th>سعر البيع</th><th>كسبك في كل وحدة</th><th>الهامش</th><th>آخر شراء</th><th></th></tr>
-        </thead>
-        <tbody id="items"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="bar">
-      <h2 style="margin:0">سجل المشتريات</h2>
-      <input id="buySearch" type="search" placeholder="بحث باسم الصنف أو رقم الفاتورة" style="max-width:280px">
-    </div>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr><th>التاريخ</th><th>الفاتورة</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr>
-        </thead>
-        <tbody id="buys"></tbody>
-      </table>
-    </div>
-    <div class="muted more" id="buysNote" hidden></div>
-  </section>
-
-  <section class="card">
-    <h2>استيراد وتصدير</h2>
-    <div class="io">
-      <div>
-        <h3>تصدير</h3>
-        <div class="muted" style="margin-bottom:8px">بيتحمّل الملف على جهازك: إكسل للتعديل، أو PDF للطباعة.</div>
-        <div class="row-btns">
-          <button type="button" id="btnXlsxItems">الأصناف (إكسل)</button>
-          <button type="button" id="btnPdfItems">الأصناف (PDF)</button>
-        </div>
-        <div class="row-btns" style="margin-top:8px">
-          <button type="button" id="btnXlsxBuys">المشتريات (إكسل)</button>
-          <button type="button" id="btnPdfBuys">المشتريات (PDF)</button>
-        </div>
-        <div id="expMsg" class="msg ok" role="status"></div>
-      </div>
-      <div>
-        <h3>استيراد أصناف</h3>
-        <div class="muted" style="margin-bottom:8px">ملف إكسل أو CSV. الأعمدة: الصنف، القسم، الوحدة، سعر الشراء، سعر البيع. الصنف اللي موجود بنفس الاسم والوحدة بيتحدّث.</div>
-        <input id="importFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
-        <textarea id="importBox" style="margin-top:8px" placeholder="الصنف, القسم, الوحدة, سعر الشراء, سعر البيع"></textarea>
-        <div class="row-btns" style="margin-top:8px">
-          <button type="button" class="primary" id="btnImport">استيراد</button>
-        </div>
-        <div id="impMsg" class="msg" role="status"></div>
-      </div>
+      <button class="btn" id="btnXItems" type="button">تصدير الأصناف (إكسل)</button>
+      <button class="btn" id="btnXBuys" type="button">تصدير الفواتير (إكسل)</button>
+      <button class="btn" id="btnPdfItems" type="button">تصدير الأصناف (PDF)</button>
     </div>
   </section>
 </main>
+
+<div class="status" id="status" role="status"></div>
+
+<dialog id="dlgItem">
+  <form class="dlg" id="formItem" autocomplete="off">
+    <h2 id="dlgItemTitle">صنف جديد</h2>
+    <div class="field">
+      <label for="fName">اسم الصنف</label>
+      <input id="fName" type="text" required placeholder="مثال: زيت عطر ورد">
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="fUnit">الوحدة</label>
+        <select id="fUnit"></select>
+      </div>
+      <div class="field">
+        <label for="fSell">سعر البيع لكل وحدة</label>
+        <input id="fSell" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري">
+      </div>
+    </div>
+    <p class="hint" id="fUnitHint"></p>
+    <p class="hint">سعر الشراء بيتحسب لوحده من فواتير الشراء.</p>
+    <div class="msg" id="itemMsg" role="alert"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" data-close="dlgItem">إلغاء</button>
+      <button class="btn primary" type="submit">حفظ</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgBuy">
+  <form class="dlg" id="formBuy" autocomplete="off">
+    <h2 id="dlgBuyTitle">فاتورة شراء جديدة</h2>
+    <div class="field">
+      <label for="bItem">الصنف</label>
+      <input id="bItem" type="text" list="buyItems" required placeholder="اكتب أول حروف الاسم">
+      <datalist id="buyItems"></datalist>
+      <p class="hint">لو الصنف مش موجود، هيتضاف تلقائي.</p>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="bDate">التاريخ</label>
+        <input id="bDate" type="date" required>
+      </div>
+      <div class="field">
+        <label for="bInv">رقم الفاتورة (اختياري)</label>
+        <input id="bInv" type="text">
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="bQty">الكمية</label>
+        <input id="bQty" type="number" inputmode="decimal" min="0" step="any" required>
+      </div>
+      <div class="field">
+        <label for="bUnit">الوحدة</label>
+        <select id="bUnit"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="bTotal">إجمالي الفاتورة (كل المبلغ اللي دفعته)</label>
+      <input id="bTotal" type="number" inputmode="decimal" min="0" step="any" required>
+    </div>
+    <div class="sum" id="buySum"></div>
+    <div class="msg" id="buyMsg" role="alert"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" data-close="dlgBuy">إلغاء</button>
+      <button class="btn primary" type="submit">حفظ الفاتورة</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-// Supabase settings. The publishable key is safe to be public.
+// ---------- settings ----------
 const SUPABASE_URL = 'https://oxarmvpwgcofrnelculu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_PeLym4mVhhfVvLSbFMxhgA_hjGxZrKv';
+const ALERT_PCT = 10; // price change (%) that gets a warning badge
 
 // Small adapter: Firestore-like API on top of one Supabase table "docs" (collection, id, data).
 function makeDB(sb){
@@ -295,632 +304,562 @@ function makeDB(sb){
   };
 }
 
-const I = 'items', B = 'buys';
-const OLD_KEY = 'mawlana-purchases-v1';
-const CATS = ['عطارة', 'بقالة', 'بيبسي', 'أخرى'];
-const UNITS = ['قطعة', 'كيلو', 'جرام', 'لتر', 'علبة', 'كرتونة', 'شيكارة'];
 
-// Starter list: names and units only, no prices. Edit or delete anything that is not in your shop.
+const I = 'items', B = 'buys';
+const UNITS = ['قطعة', 'كيلو', 'جرام', 'لتر', 'علبة', 'كرتونة', 'شيكارة', 'زجاجة'];
+const WEIGHT = {'جرام': 1, 'كيلو': 1000};
+
 const SEED = [{"name": "صوص شوكولاته","unit": "قطعة"},{"name": "نشا","unit": "جرام"},{"name": "عصير بشاير ربط","unit": "قطعة"},{"name": "فلفل اسمر","unit": "جرام"},{"name": "جينسنج احمر كوري","unit": "جرام"},{"name": "شبه","unit": "جرام"},{"name": "كيس مخلل","unit": "قطعة"},{"name": "حلبه مطحونه","unit": "جرام"},{"name": "زبادي جهينه كبير","unit": "قطعة"},{"name": "زيت سولينا 600م","unit": "قطعة"},{"name": "فيجتار كنورحار35 جرام","unit": "قطعة"},{"name": "خلطه الشيش طاووق 30 جرام ماجي","unit": "قطعة"},{"name": "خل هاينز","unit": "قطعة"},{"name": "لبان دكر","unit": "جرام"},{"name": "شاي ليبتون ربع","unit": "قطعة"},{"name": "كاسترد دريم","unit": "قطعة"},{"name": "ملح ٥ ج","unit": "قطعة"},{"name": "شاي الورده 40 جرام","unit": "قطعة"},{"name": "زر ورد","unit": "جرام"},{"name": "فول بلدي","unit": "جرام"},{"name": "لافيرا كبير","unit": "قطعة"},{"name": "مرقه دجاج","unit": "قطعة"},{"name": "كركاديهلوزه","unit": "جرام"},{"name": "شرش الزلوعه","unit": "جرام"},{"name": "لوبيا مستوردة","unit": "جرام"},{"name": "كرسبي ابيض حلويات","unit": "جرام"},{"name": "باباي","unit": "قطعة"},{"name": "لون اصفرطارطرازين","unit": "جرام"},{"name": "فريك الضحي","unit": "قطعة"},{"name": "جبنه عبور صغير","unit": "علبة"},{"name": "كريم شانتيه دريم عادي 45 جرام","unit": "قطعة"},{"name": "سحلب علاءالدين فرط","unit": "جرام"},{"name": "كاكاوعليان العطار","unit": "قطعة"},{"name": "جبنة رودس بطعم الرومي ربع","unit": "قطعة"},{"name": "فسدق","unit": "جرام"},{"name": "كيس شوفان","unit": "قطعة"},{"name": "قهوه عبد المعبود 100 جرام","unit": "قطعة"},{"name": "توابل الكبسه ارينا","unit": "جرام"},{"name": "عين جمل بقشره","unit": "جرام"},{"name": "معمول لبنان","unit": "قطعة"},{"name": "قرفه خشب","unit": "جرام"},{"name": "نسكافيه كوفي ميكس","unit": "قطعة"},{"name": "كرتونة كاتشب صغير","unit": "قطعة"},{"name": "جبنه دوبل كريم6ك","unit": "جرام"},{"name": "توابل شاورما ارينا","unit": "جرام"},{"name": "قرفه ناعمه","unit": "جرام"},{"name": "حب الرشاد","unit": "جرام"},{"name": "طعم الجبنه ارينا","unit": "جرام"},{"name": "شيح","unit": "جرام"},{"name": "تونه صن شاين مفتته","unit": "قطعة"},{"name": "جبنه مونزريلا الفيروز1 ك","unit": "قطعة"},{"name": "سكرناعم كنزي","unit": "قطعة"},{"name": "تقاوي ملوخيه","unit": "جرام"},{"name": "بذر كتان","unit": "جرام"},{"name": "بابونج رويال 12 كيس","unit": "قطعة"},{"name": "فاصوليا","unit": "جرام"},{"name": "خلطه الكفته الحاتي 35 جرام","unit": "قطعة"},{"name": "ليمون ناشف","unit": "جرام"},{"name": "خلطه بشاميل كنوز70 جرام","unit": "قطعة"},{"name": "حمصالشام كبير","unit": "جرام"},{"name": "توابل سمك","unit": "جرام"},{"name": "ورق لوري","unit": "جرام"},{"name": "كاتشب ليبو جركن","unit": "قطعة"},{"name": "ورق فويل","unit": "قطعة"},{"name": "قراصيا","unit": "جرام"},{"name": "شمر","unit": "جرام"},{"name": "مربه فيتراك 1/4","unit": "قطعة"},{"name": "بسكويت جيرسي شوكلاته","unit": "قطعة"},{"name": "بلح بريمو 35","unit": "جرام"},{"name": "زيت لوز مرالحواج 500 ملي","unit": "جرام"},{"name": "ايس كريم دريم شوكولاته 160جرام","unit": "قطعة"},{"name": "كيس فحم","unit": "قطعة"},{"name": "ذرة فشار","unit": "جرام"},{"name": "لب عباد","unit": "جرام"},{"name": "زيت خردل 30 ملي","unit": "قطعة"},{"name": "جل صبار","unit": "قطعة"},{"name": "سولفان 60 متر كبير","unit": "قطعة"},{"name": "ماء ورد","unit": "قطعة"},{"name": "زيت جرجيرالحواج 500 ملي","unit": "جرام"},{"name": "عصيرفروتي","unit": "قطعة"},{"name": "كيك هوهوز ٥ ج","unit": "قطعة"},{"name": "استينج","unit": "جرام"},{"name": "كافور","unit": "جرام"},{"name": "فيجتار كنوربارد 35 جرام","unit": "قطعة"},{"name": "ارز بسمتي حبايه طويله","unit": "جرام"},{"name": "كيك توينكز ٥ ج","unit": "قطعة"},{"name": "كريم شانتيه دريم فراوله","unit": "قطعة"},{"name": "فانيليا دريم 100 كيس","unit": "قطعة"},{"name": "توابل كشريارينا","unit": "جرام"},{"name": "اشواغندا","unit": "جرام"},{"name": "لوبيا بلدي","unit": "جرام"},{"name": "عصفور درجه تانية","unit": "جرام"},{"name": "نشا ايزي كوك","unit": "قطعة"},{"name": "شاي العروسه 40 جرام24 باكو","unit": "قطعة"},{"name": "فانيليا تاج الملوك","unit": "قطعة"},{"name": "خرز البقر","unit": "قطعة"},{"name": "فرماسيل 1 ك","unit": "جرام"},{"name": "شوكوبيلا","unit": "قطعة"},{"name": "خلطه بشاميل الجبنه 70جرام ماجي","unit": "قطعة"},{"name": "قشورالسيليوم","unit": "جرام"},{"name": "زيت سلايت 3 لتر","unit": "قطعة"},{"name": "بندق مقشر","unit": "جرام"},{"name": "نسكافيه بلاك اكياس","unit": "قطعة"},{"name": "كيك فانيليا دريم","unit": "قطعة"},{"name": "توابل الفراخ المشويه ارينا","unit": "جرام"},{"name": "رافيتا 1 لتر","unit": "قطعة"},{"name": "عين جمل مقشر","unit": "جرام"},{"name": "كراويا","unit": "جرام"},{"name": "توابل الكبده ارينا","unit": "جرام"},{"name": "كرسبي خشن","unit": "جرام"},{"name": "خلطه البشاميل 70 جرام ماجي","unit": "قطعة"},{"name": "خلطه البرجر30 جرام ماجي","unit": "قطعة"},{"name": "سمك مكرونه 25 ك","unit": "جرام"},{"name": "لبن جهينه 1 لتر","unit": "قطعة"},{"name": "رزالفهد 10ك","unit": "قطعة"},{"name": "بسكويت ساده","unit": "قطعة"},{"name": "صوصصويا شفاء","unit": "قطعة"},{"name": "شاي العروسه 250 جرام 4باكو","unit": "قطعة"},{"name": "لوز بقشره","unit": "جرام"},{"name": "شاي رجيم رويال 25 كيس","unit": "قطعة"},{"name": "ايس كريم دريم","unit": "جرام"},{"name": "ريحة الكحك","unit": "جرام"},{"name": "كرسبي فضي 1.50 ك","unit": "جرام"},{"name": "عدس بجبه الزعيم","unit": "جرام"},{"name": "كاتشب مذاق كيلو","unit": "قطعة"},{"name": "شطه","unit": "جرام"},{"name": "خميرة انجل تمن","unit": "قطعة"},{"name": "سحلب علاءالدين 150 جرام","unit": "قطعة"},{"name": "زيت جوجوبا الحواج 500 ملي","unit": "جرام"},{"name": "عصير عمان تفاح","unit": "جرام"},{"name": "زيت لوز حلو الحواج 500 ملي","unit": "جرام"},{"name": "رنجه ابو الدهب 4.900 ج","unit": "جرام"},{"name": "لون احمر كارموازين","unit": "جرام"},{"name": "كيس سمن","unit": "قطعة"},{"name": "زيت حلوه 3 ك","unit": "قطعة"},{"name": "جبنه عبور كبيره","unit": "قطعة"},{"name": "قالب خميره فوريه","unit": "قطعة"},{"name": "سمبوسه باريس","unit": "قطعة"},{"name": "خميره فوريه دريم 11 جرام","unit": "قطعة"},{"name": "مايونيز كبير","unit": "قطعة"},{"name": "تتبيله التسبيكه 6جرام ماجي","unit": "قطعة"},{"name": "عصير عمان برتقال","unit": "جرام"},{"name": "كاري","unit": "جرام"},{"name": "فانليا برتقال دريم 25 ظرف","unit": "قطعة"},{"name": "كنز","unit": "قطعة"},{"name": "ليمون وزنجبيل 20 كيس رويال","unit": "قطعة"},{"name": "عدس اصفر حبه حبه500 جرام","unit": "قطعة"},{"name": "تتبيله البطاطس 6 جرام ماجي","unit": "قطعة"},{"name": "شاي ليبتون 500 جرام","unit": "قطعة"},{"name": "سمبوسه روتانا","unit": "قطعة"},{"name": "زيتون مخلي","unit": "جرام"},{"name": "طعم الجبنه كنوز6 جرام","unit": "قطعة"},{"name": "تين الاصيل","unit": "قطعة"},{"name": "علبة اندومي كبير","unit": "قطعة"},{"name": "كريم شانتيه المتحده فرط","unit": "جرام"},{"name": "كمونوليمون رويال 20 كيس","unit": "قطعة"},{"name": "تقاوي سكريه","unit": "جرام"},{"name": "ارز الفهد 25 ك","unit": "جرام"},{"name": "مايونيز طيبات","unit": "قطعة"},{"name": "سمن فرن 1 ك","unit": "قطعة"},{"name": "خلطة رز بسمتي","unit": "قطعة"},{"name": "عدس اصفرالزعيم","unit": "جرام"},{"name": "مخلل","unit": "جرام"},{"name": "كريم كراميل دريم 12 علبه","unit": "قطعة"},{"name": "بسكويت جيرسي ساده","unit": "قطعة"},{"name": "سجق مجمد","unit": "قطعة"},{"name": "زيت جوزالهند الحواج 500 ملي","unit": "جرام"},{"name": "كاتشب ليبو صغير","unit": "قطعة"},{"name": "تونه سي ويلز مفتته","unit": "قطعة"},{"name": "ذرة اسباني","unit": "جرام"},{"name": "صلصه هارفست صفيح","unit": "قطعة"},{"name": "فول شوكولاته","unit": "جرام"},{"name": "جبنه مونزريلا الفيروز1/2 ك","unit": "قطعة"},{"name": "زيت حبه البركه الحواج 500ملي","unit": "جرام"},{"name": "لون اصفر غروب شمس","unit": "جرام"},{"name": "فريك","unit": "جرام"},{"name": "جيلي دريم اناناس 70 جرام","unit": "قطعة"},{"name": "تتبيلة بانيه ويلز","unit": "قطعة"},{"name": "كفمريم","unit": "جرام"},{"name": "طبق لانشون","unit": "قطعة"},{"name": "رافيتا 650 م","unit": "قطعة"},{"name": "زبادي جهينه صغيره","unit": "قطعة"},{"name": "روزماري","unit": "جرام"},{"name": "طعم باربكيو كنوز6 جرام","unit": "قطعة"},{"name": "فرش سفره","unit": "قطعة"},{"name": "دومتي صغيره","unit": "قطعة"},{"name": "زنجبيل","unit": "جرام"},{"name": "عسل جلوكوز","unit": "قطعة"},{"name": "طحينه البوادي 1/4","unit": "علبة"},{"name": "لبن نيدو صغير","unit": "قطعة"},{"name": "عصير عمان ظرف","unit": "قطعة"},{"name": "مربه فيتراك 1/2","unit": "قطعة"},{"name": "شوكلاته اسنيكرز صباع","unit": "قطعة"},{"name": "بقسماط مطحون","unit": "جرام"},{"name": "سمن كريستال 2ك","unit": "قطعة"},{"name": "كاتشب برو نص كيلو","unit": "قطعة"},{"name": "طحينه البوادي 1/2","unit": "علبة"},{"name": "زيت سمسم الحواج 500ملي","unit": "جرام"},{"name": "مربي البوادي ربع","unit": "قطعة"},{"name": "بندق بقشره","unit": "جرام"},{"name": "جوزة الهند","unit": "جرام"},{"name": "عصير عمان برتقالي","unit": "جرام"},{"name": "لبن بودره","unit": "جرام"},{"name": "زيت خروع الحواج 500 ملي","unit": "جرام"},{"name": "حمصالشام","unit": "جرام"},{"name": "كاتشب هاينز195 جرام","unit": "قطعة"},{"name": "خل تفاح العروبه","unit": "قطعة"},{"name": "نسكافيه كوفي بريك ظرف","unit": "قطعة"},{"name": "علبة مغات العطار","unit": "قطعة"},{"name": "كمون","unit": "جرام"},{"name": "بكنج بودر دريم 16 جرام","unit": "قطعة"},{"name": "حواوشي مجمد اكياس","unit": "جرام"},{"name": "عصير بشاير باكو","unit": "قطعة"},{"name": "زبدة بلدي فلاحي","unit": "جرام"},{"name": "حنه بلدي","unit": "جرام"},{"name": "مكرونه رويال","unit": "قطعة"},{"name": "قرفه و زنجبيل","unit": "قطعة"},{"name": "شورتي","unit": "قطعة"},{"name": "بلح بريمو 60","unit": "جرام"},{"name": "حبهان","unit": "جرام"},{"name": "صوصصويا الشام غامق","unit": "قطعة"},{"name": "زيت سلايت 1 لتر","unit": "قطعة"},{"name": "لبن نيدو كبير","unit": "قطعة"},{"name": "شاي الكابوس كبير","unit": "قطعة"},{"name": "عصير مانجا","unit": "قطعة"},{"name": "قهوه عبد المعبود 50 جرام","unit": "قطعة"},{"name": "سمسم ابيض","unit": "جرام"},{"name": "جلاش السلام","unit": "قطعة"},{"name": "زيت جوزالهند المصريه فرط","unit": "جرام"},{"name": "لحمه مفرومه","unit": "قطعة"},{"name": "علبة نسكافيه كوفي ميكس","unit": "قطعة"},{"name": "حلاوة الجبنه","unit": "جرام"},{"name": "سكر ابيض","unit": "قطعة"},{"name": "سجق اطباق","unit": "قطعة"},{"name": "صوص فراوله","unit": "جرام"},{"name": "ارز ملوكي 5 ك","unit": "قطعة"},{"name": "ينسون","unit": "جرام"},{"name": "كمونوليمون isis","unit": "قطعة"},{"name": "فيجتار كرسبي حار40 جرام كنوز","unit": "قطعة"},{"name": "بابريكا مدخنه ارينا","unit": "جرام"},{"name": "لسان عصفور فرط","unit": "جرام"},{"name": "سمك تونه15 ك وسط","unit": "جرام"},{"name": "دوم","unit": "جرام"},{"name": "خميره انجل اظرف","unit": "قطعة"},{"name": "برطمان صلصه هارفست","unit": "قطعة"},{"name": "سهر4 لتر","unit": "قطعة"},{"name": "لب سوري","unit": "جرام"},{"name": "سهر2 لتر","unit": "قطعة"},{"name": "قرفه سيجار","unit": "جرام"},{"name": "سمن اميره 1ك","unit": "قطعة"},{"name": "خلطه شاورما ماجي 30 جرام","unit": "قطعة"},{"name": "كاكاوماليزي","unit": "جرام"},{"name": "عسل جلوكوز1 ك","unit": "قطعة"},{"name": "جيلي دريم مشمش 70جرام","unit": "قطعة"},{"name": "زيت صبار30 ملي","unit": "قطعة"},{"name": "فانيليا برتقال دريم","unit": "قطعة"},{"name": "زيت جوزالهند 1لترالمصرية","unit": "قطعة"},{"name": "سهر لتر","unit": "قطعة"},{"name": "خل سلطه","unit": "قطعة"},{"name": "كاكاو دريم شوكو","unit": "قطعة"},{"name": "عصير عمان مانجا","unit": "جرام"},{"name": "كورنفلكس","unit": "جرام"},{"name": "زيت صني 1 لتر","unit": "قطعة"},{"name": "تمربرتقالي","unit": "جرام"},{"name": "برجر مجمد","unit": "قطعة"},{"name": "عسل نحل","unit": "جرام"},{"name": "فول مدشوش حبه حبه","unit": "جرام"},{"name": "بن اكسو 100جرام","unit": "قطعة"},{"name": "زيت زيتون الطيبات 150 ملي","unit": "قطعة"},{"name": "زيت صبارالحواج 500ملي","unit": "جرام"},{"name": "دقيق فلاور لاند","unit": "قطعة"},{"name": "باميه مجمده شهرزاد زيرو","unit": "قطعة"},{"name": "كابتشينو","unit": "قطعة"},{"name": "خل التفاح العضوي","unit": "قطعة"},{"name": "سمن كريستال 1 ك","unit": "قطعة"},{"name": "سلمكه","unit": "جرام"},{"name": "بسبوسه جوزهند حلو الشام","unit": "قطعة"},{"name": "فول صويا","unit": "جرام"},{"name": "سكر ربط","unit": "قطعة"},{"name": "صوص كراميل","unit": "قطعة"},{"name": "ارز ملوكي 1 ك","unit": "قطعة"},{"name": "كيس برغل","unit": "جرام"},{"name": "خلة شيش طاووق","unit": "قطعة"},{"name": "كربوناتو","unit": "جرام"},{"name": "خطه بشاميل بالجبنه 70 جرام كنوز","unit": "قطعة"},{"name": "اندومي كبير","unit": "قطعة"},{"name": "بن النجار 40 جرام","unit": "قطعة"},{"name": "كيك برتقال دريم","unit": "قطعة"},{"name": "مكرونه الملكه اكياس","unit": "قطعة"},{"name": "حمصالشام حبه حبه500 جرام","unit": "قطعة"},{"name": "اندومي صغير","unit": "قطعة"},{"name": "كاكاواسباني","unit": "جرام"},{"name": "ملح صيني","unit": "جرام"},{"name": "زيتون اسرائيلي","unit": "جرام"},{"name": "علبة اندومي","unit": "قطعة"},{"name": "سبع بهارات ارينا","unit": "جرام"},{"name": "قرنفل","unit": "جرام"},{"name": "بانيه رودي","unit": "قطعة"},{"name": "لب سوبر","unit": "جرام"},{"name": "زيت حلوه 1 لتر","unit": "قطعة"},{"name": "خلطه الحواوشي 35 جرام ماجي","unit": "قطعة"},{"name": "حلبه حصا","unit": "جرام"},{"name": "توابل كفتهارينا","unit": "جرام"},{"name": "كيك دريم شوكلاته","unit": "قطعة"},{"name": "ايس كريمدريم فانيليا 160جرام","unit": "قطعة"},{"name": "زيت سهر650 م","unit": "قطعة"},{"name": "شوكلاته دريم","unit": "قطعة"},{"name": "فحم","unit": "جرام"},{"name": "زيت صني 3لتر","unit": "قطعة"},{"name": "جبنه كيري","unit": "جرام"},{"name": "شاي ليبتون صغير","unit": "قطعة"},{"name": "جيلي فراوله دريم","unit": "قطعة"},{"name": "خلطه المشاوي 30 جرام ماجي","unit": "قطعة"},{"name": "جبنه مونزريلا الفيروز 1/4","unit": "قطعة"},{"name": "طحينه","unit": "جرام"},{"name": "زيت جلسرين الحواج 500 ملي","unit": "جرام"},{"name": "بلح الطيب","unit": "جرام"},{"name": "غزل بنات","unit": "قطعة"},{"name": "ربطة ملح","unit": "قطعة"},{"name": "ثوم بودر","unit": "جرام"},{"name": "حلاوة سمسميه بيور4ك","unit": "جرام"},{"name": "نسكافيه 3 *1","unit": "قطعة"},{"name": "بسبوسه كريمهالاصليه","unit": "قطعة"},{"name": "توابل فراخ","unit": "جرام"},{"name": "شاي الكابوس صغير","unit": "قطعة"},{"name": "زبادو صغير","unit": "قطعة"},{"name": "كركم","unit": "جرام"},{"name": "بذورالشيا","unit": "جرام"},{"name": "طعم بطاطس كنوز6 جرام","unit": "قطعة"},{"name": "سهر1.5 لتر","unit": "قطعة"},{"name": "كرسبي ارياف بارد","unit": "قطعة"},{"name": "حب الملوك","unit": "جرام"},{"name": "بيض قطاعي","unit": "قطعة"},{"name": "ثوم بودرارينا 4 ك","unit": "جرام"},{"name": "قشطه","unit": "قطعة"},{"name": "عدس بجبه حبه حبه500 جرام","unit": "قطعة"},{"name": "كاستردحلو الشام 280 جرام","unit": "قطعة"},{"name": "اكياس حراري","unit": "قطعة"},{"name": "جيلي دريم تفاح اخضر70 جرام","unit": "قطعة"},{"name": "خلطه بانيه 35 جرام ماجي","unit": "قطعة"},{"name": "طحينة البوادي ظرف","unit": "قطعة"},{"name": "سمن اميره 2ك","unit": "قطعة"},{"name": "قهوه ساده العطار","unit": "جرام"},{"name": "زيت خروع 30 ملي","unit": "قطعة"},{"name": "جيلي موز فاست كوك","unit": "قطعة"},{"name": "كاتشب حكايه بارد","unit": "قطعة"},{"name": "جيلي دريم فروله 70 جرام","unit": "قطعة"},{"name": "كيك شيف دريم 24 ظرف","unit": "قطعة"},{"name": "زبيب ساده","unit": "جرام"},{"name": "كيك صغير","unit": "قطعة"},{"name": "عرق جناح","unit": "جرام"},{"name": "زعتر","unit": "جرام"},{"name": "فيجتارارياف حار10 ك","unit": "جرام"},{"name": "بساطخ","unit": "قطعة"},{"name": "سويس رول صغير","unit": "قطعة"},{"name": "جيلي مانجا دريم","unit": "قطعة"},{"name": "بصل بودرارينا 3 ك","unit": "جرام"},{"name": "مايونيز هاينز كيس","unit": "جرام"},{"name": "سوبيا اب وان فرط","unit": "جرام"},{"name": "سمسم محمص","unit": "جرام"},{"name": "لب سوبر","unit": "قطعة"},{"name": "صمغ عربي","unit": "جرام"},{"name": "جبنه فيتا عبور ربع","unit": "قطعة"},{"name": "بابونج","unit": "جرام"},{"name": "لبن بخيرو","unit": "قطعة"},{"name": "كرسبي ارياف حار","unit": "قطعة"},{"name": "فيجتارارياف بارد 10 ك","unit": "جرام"},{"name": "توابل لحمه ارينا","unit": "جرام"},{"name": "بريل","unit": "قطعة"},{"name": "زيت عافيه3 لتر","unit": "قطعة"},{"name": "شوكولاته خام دريم","unit": "قطعة"},{"name": "فول اسواني","unit": "جرام"},{"name": "كاستردشيكولاته فاست كوك","unit": "قطعة"},{"name": "سلوفان 60 متر","unit": "قطعة"},{"name": "حبه البركه","unit": "جرام"},{"name": "زيت ورد الحواج 500 ملي","unit": "جرام"},{"name": "ارز بسمتي حبايه قصيره","unit": "جرام"},{"name": "سمك تونه15 ك كبير","unit": "جرام"},{"name": "لحمه مفرومه النوباريه","unit": "قطعة"},{"name": "عسل اسود فرط","unit": "جرام"},{"name": "11 بهارات ارينا","unit": "جرام"},{"name": "لوز مقشر","unit": "جرام"},{"name": "عصفور درجه اولي","unit": "جرام"},{"name": "شوفان","unit": "جرام"},{"name": "فيروز","unit": "قطعة"},{"name": "خلطه المشويات كنوز50 جرام","unit": "قطعة"},{"name": "دبس رومان","unit": "قطعة"},{"name": "مكرونه بساطه 10 ك","unit": "جرام"},{"name": "صوص الباربيكيو الطيبات","unit": "قطعة"},{"name": "خلطات توابل ويلز اكياس","unit": "قطعة"},{"name": "تونه صن شاين قطع","unit": "قطعة"},{"name": "فول مدمس هارفست","unit": "قطعة"},{"name": "لافيرا صغير","unit": "قطعة"},{"name": "توابل حواوشيارينا","unit": "جرام"},{"name": "صلصه هارفست ظرف","unit": "قطعة"},{"name": "ريدبول","unit": "قطعة"},{"name": "جبنه براميلي ساده 18ك","unit": "جرام"},{"name": "سماء","unit": "جرام"},{"name": "سمن كريستال 3 ك","unit": "قطعة"},{"name": "شوكلاته فرط","unit": "جرام"},{"name": "قهوه محوجه فرط","unit": "جرام"},{"name": "علبة كبريت","unit": "قطعة"},{"name": "شاي رجيم رويال 50 كيس","unit": "قطعة"},{"name": "باتيه كبير","unit": "قطعة"},{"name": "بابونج رويال صغير","unit": "قطعة"},{"name": "زيت روزوماري 30 ملي","unit": "قطعة"},{"name": "سمن الاصيل 1ك","unit": "قطعة"},{"name": "قالب خميره بيره","unit": "قطعة"},{"name": "خل تفاح","unit": "قطعة"},{"name": "جيلاتين 1 ك","unit": "جرام"},{"name": "علبة نسكافيه بلاك","unit": "قطعة"},{"name": "بيض اطباق","unit": "قطعة"},{"name": "دقيق الامبراطور25 ك","unit": "جرام"},{"name": "بسبوسه كريمه","unit": "قطعة"},{"name": "كبابهصيني","unit": "جرام"},{"name": "بابريكا","unit": "جرام"},{"name": "كزبره","unit": "جرام"},{"name": "كريم شانتيه دريم شيكولاته 45 جرام","unit": "قطعة"},{"name": "ترمس","unit": "جرام"},{"name": "كاكاو خام دريم 80جرام","unit": "قطعة"},{"name": "فول سوداني","unit": "جرام"},{"name": "زيت كافور30 ملي","unit": "قطعة"},{"name": "كريم شانتيه دريم لباني 45جرام","unit": "قطعة"},{"name": "كاچو","unit": "جرام"},{"name": "خلطه7 بهارات كنوز6 جرام","unit": "قطعة"},{"name": "زيت روزماري الحواج 500ملي","unit": "جرام"},{"name": "لعلع","unit": "جرام"},{"name": "جيلي دريم توت 70 جرام","unit": "قطعة"},{"name": "فلفل قرون شطه","unit": "جرام"},{"name": "شوكيزبلبن 10 ج12 قطعه","unit": "قطعة"},{"name": "سميد","unit": "جرام"},{"name": "كاتشب الطيبات صغير","unit": "قطعة"},{"name": "كيك هوهوز 10 ج","unit": "قطعة"},{"name": "كاتشب هاينزاكياس 100 كيس","unit": "قطعة"}];
 
+// ---------- state ----------
 let db = null;
 let items = [];
 let buys = [];
-let editingId = null;
 let busy = false;
-let histId = null;
-let catFilter = 'الكل';
+let editItemId = null;
+let editBuyId = null;
 
+// ---------- helpers ----------
 const $ = s => document.querySelector(s);
-
-// Weight units convert between each other. Other units use the item's own big-unit setting.
-const WEIGHT = {'جرام': 1, 'كيلو': 1000};
-// How many of the item's units make 1 of unit u (null if no link).
-function factorTo(itemUnit, u, it){
-  if (u === itemUnit) return 1;
-  if (WEIGHT[u] && WEIGHT[itemUnit]) return WEIGHT[u] / WEIGHT[itemUnit];
-  if (it && it.conv && it.conv.unit === u) return it.conv.factor;
-  return null;
-}
-function unitOptionsFor(it){
-  if (!it) return [];
-  const opts = [it.unit];
-  if (WEIGHT[it.unit]) opts.push(Object.keys(WEIGHT).find(x => x !== it.unit));
-  if (it.conv && it.conv.unit && !opts.includes(it.conv.unit)) opts.push(it.conv.unit);
-  return opts;
-}
-function refreshBuyUnit(){
-  const it = itemById($('#b-item').value);
-  const sel = $('#b-unit');
-  const keep = sel.value;
-  const opts = unitOptionsFor(it);
-  sel.innerHTML = opts.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
-  if (opts.includes(keep)) sel.value = keep;
-}
-// Item units in 1 of the unit picked on the purchase form.
-function purchaseFactor(){
-  const it = itemById($('#b-item').value);
-  if (!it) return null;
-  return factorTo(it.unit, $('#b-unit').value || it.unit, it);
-}
-// Price of the item in its other units, for example per kilo for a gram item.
-function equivTxt(it){
-  const opts = unitOptionsFor(it).filter(u => u !== it.unit);
-  if (!opts.length || (it.buy == null && it.sell == null)) return '';
-  return '<div class="muted">بالوحدات التانية: ' + opts.map(u => {
-    const g = factorTo(it.unit, u, it);
-    if (g == null) return '';
-    return `لكل ${esc(u)}: شراء ${fmtOr(it.buy == null ? null : it.buy * g)} / بيع ${fmtOr(it.sell == null ? null : it.sell * g)}`;
-  }).filter(Boolean).join(' — ') + '</div>';
-}
-
-/* ---------- helpers ---------- */
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 2});
-const fmtOr = (n, suffix = '') => (n === null || n === undefined) ? '—' : fmt(n) + suffix;
+const fmtOr = n => (n === null || n === undefined) ? '—' : fmt(n);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s ?? '').trim().replace(/\s+/g, ' ');
-const keyOf = (name, unit) => norm(name).toLowerCase() + '|' + (norm(unit) || 'قطعة').toLowerCase();
-const genId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const todayISO = () => {
-  const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-};
-const numOrNull = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
-const profitOf = it => (it.buy == null || it.sell == null) ? null : it.sell - it.buy;
-const marginOf = it => {
-  const p = profitOf(it);
-  return (p === null || !(it.sell > 0)) ? null : p / it.sell * 100;
-};
-const itemById = id => items.find(i => i.id === id);
-const sortedItems = () => [...items].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-const byLatest = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.ts || 0) - (a.ts || 0);
-const say = (sel, text, ok = false) => { const el = $(sel); el.textContent = text; el.className = 'msg' + (ok ? ' ok' : ''); };
 const normDigits = s => String(s ?? '')
   .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
   .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const toNum = s => { const v = parseFloat(normDigits(s).replace(/[,\s]/g, '')); return Number.isFinite(v) ? v : NaN; };
+const numOrNull = s => { const v = toNum(s); return Number.isFinite(v) ? v : null; };
+const genId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const keyOf = (name, unit) => norm(name).toLowerCase() + '|' + (norm(unit) || 'قطعة');
+const labelOf = i => `${i.name} (${i.unit})`;
+const itemById = id => items.find(i => i.id === id);
+const buysOf = id => buys.filter(b => b.itemId === id);
+const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
+const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.ts || 0) - (a.ts || 0);
+const byDateAsc = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.ts || 0) - (b.ts || 0);
+
+// Total of an invoice (older records may not store it, so work it out).
+const totalOf = b => (b.total != null) ? b.total : (b.entered ? b.entered.qty * b.entered.price : b.qty * b.buy);
+// How many of the unit the invoice was entered in.
+const enteredQty = b => b.entered ? b.entered.qty : b.qty;
+
+function toast(msg, ok = false, undo = null){
+  const el = $('#status');
+  el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button class="undo" type="button">تراجع</button>' : '');
+  el.className = 'status show' + (ok ? ' ok' : '');
+  if (undo) el.querySelector('.undo').addEventListener('click', () => { el.classList.remove('show'); undo(); }, {once: true});
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show'), undo ? 7000 : 4000);
+}
+
 function errText(e){
-  const c = e && e.code;
-  if (c === 'quota_exceeded') return 'وصلنا للحد الأقصى للتخزين. امسح بيانات قديمة.';
-  if (c === 'resource_exhausted') return 'في عمليات كتير في نفس الوقت. استنى شوية وجرب تاني.';
-  if (c === 'unavailable') return 'في مشكلة مؤقتة في الاتصال. جرب تاني بعد لحظات.';
-  if (c === 'invalid_argument' || c === '42501') return 'قاعدة البيانات رفضت الطلب. راجع إعدادات الجدول (RLS policies).';
-  return 'الحفظ ما نجحش. جرب تاني، ولو فضل يحصل كده ابعت الرسالة دي: ' + (c || (e && e.message) || 'unknown');
-}
-// Two taps: first arms the button, second runs the action.
-function tap(btn, fn){
-  if (btn.dataset.armed){ delete btn.dataset.armed; btn.classList.remove('armed'); btn.textContent = btn.dataset.label; fn(); return; }
-  btn.dataset.armed = '1'; btn.dataset.label = btn.textContent;
-  btn.textContent = 'تأكيد؟'; btn.classList.add('armed');
-  setTimeout(() => {
-    if (!btn.isConnected || !btn.dataset.armed) return;
-    delete btn.dataset.armed; btn.classList.remove('armed'); btn.textContent = btn.dataset.label;
-  }, 3000);
-}
-function applyState(){
-  const off = !db || busy;
-  ['#i-name','#i-cat','#i-unit','#i-buy','#i-sell','#btnItemSave',
-   '#b-item','#b-date','#b-inv','#b-qty','#b-price','#btnBuy',
-   '#importFile','#importBox','#btnImport','#btnMigrate','#btnSeed'].forEach(id => { $(id).disabled = off; });
-}
-function setBusy(on){ busy = on; applyState(); }
-
-/* ---------- render ---------- */
-function renderStats(){
-  $('#sumItems').textContent = items.length;
-  $('#sumBuys').textContent = buys.length;
-  $('#sumCost').textContent = fmt(buys.reduce((s, b) => s + (Number(b.qty) || 0) * (Number(b.buy) || 0), 0));
-  $('#sumMissing').textContent = items.filter(i => i.buy == null || i.sell == null).length;
+  const m = String(e?.message || e || '');
+  if (/Failed to fetch/i.test(m)) return 'مش قادر أوصل للإنترنت. اتأكد من الاتصال وجرب تاني.';
+  return 'حصلت مشكلة: ' + m;
 }
 
-function renderCatFilter(){
-  const names = ['الكل', ...CATS];
-  $('#catFilter').innerHTML = names.map(c => {
-    const n = c === 'الكل' ? items.length : items.filter(i => i.cat === c).length;
-    return `<button type="button" class="chip ${catFilter === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)} (${n})</button>`;
-  }).join('');
+function setBusy(on){
+  busy = on;
+  document.querySelectorAll('dialog button[type="submit"], #btnStarter').forEach(b => { b.disabled = on; });
 }
+
+// Two taps: the first asks for confirmation, the second does it.
+function confirmTap(btn, fn){
+  if (btn.dataset.armed){
+    clearTimeout(btn._t);
+    delete btn.dataset.armed;
+    fn();
+    return;
+  }
+  btn.dataset.armed = '1';
+  btn._label = btn.textContent;
+  btn.textContent = 'اضغط تأكيد';
+  btn._t = setTimeout(() => { delete btn.dataset.armed; btn.textContent = btn._label; }, 3000);
+}
+
+// ---------- units ----------
+// Weights convert between جرام and كيلو. Everything else is bought in the item's own unit.
+function unitChoices(it){
+  if (!it) return UNITS;
+  return WEIGHT[it.unit] ? Object.keys(WEIGHT) : [it.unit];
+}
+// How many of the item's unit one purchase unit is worth (null = can't convert).
+function factorFor(it, pu){
+  if (!it || pu === it.unit) return 1;
+  if (WEIGHT[pu] && WEIGHT[it.unit]) return WEIGHT[pu] / WEIGHT[it.unit];
+  return null;
+}
+function normUnit(u){
+  const s = norm(u).toLowerCase();
+  if (['قطعه', 'pcs', 'piece', 'حبة', 'حبه'].includes(s)) return 'قطعة';
+  if (['كجم', 'كيلوجرام', 'kg'].includes(s)) return 'كيلو';
+  if (['جم', 'g', 'gram'].includes(s)) return 'جرام';
+  return norm(u) || 'قطعة';
+}
+
+// ---------- price history ----------
+// Latest purchase sets the item's current buy price and date.
+async function refreshItemPrice(itemId, list){
+  const latest = list.filter(x => x.itemId === itemId).sort(byDateDesc)[0];
+  await db.collection(I).doc(itemId).update(latest ? {buy: latest.buy, last: latest.date} : {buy: null, last: ''});
+}
+
+// Change between the last two purchases of an item (in the item's unit).
+function changeOf(itemId){
+  const list = buysOf(itemId).sort(byDateAsc);
+  if (list.length < 2) return null;
+  const prev = list[list.length - 2].buy, cur = list[list.length - 1].buy;
+  if (prev == null || cur == null) return null;
+  const diff = cur - prev;
+  return {prev, cur, diff, pct: prev ? diff / prev * 100 : null};
+}
+
+// ---------- render ----------
+function itemCard(i){
+  const profit = (i.buy != null && i.sell != null) ? i.sell - i.buy : null;
+  const margin = (profit !== null && i.sell > 0) ? fmt(profit / i.sell * 100) + '%' : '';
+  const ch = changeOf(i.id);
+  let badge = '';
+  if (ch && ch.pct !== null){
+    if (ch.pct >= ALERT_PCT) badge = `<span class="badge up">زاد ${fmt(ch.pct)}%</span>`;
+    else if (ch.pct <= -ALERT_PCT) badge = `<span class="badge down">نزل ${fmt(-ch.pct)}%</span>`;
+  }
+  const changeLine = ch
+    ? `<p class="note">كان ${fmt(ch.prev)} وبقى ${fmt(ch.cur)} (${ch.diff >= 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(ch.diff))} جنيه)</p>`
+    : '';
+  const id = esc(i.id);
+  return `<article class="card">
+    <header>
+      <div><h3>${esc(i.name)}</h3><span class="unit">${esc(i.unit)}</span></div>
+      ${badge}
+    </header>
+    <div class="prices">
+      <div><span>سعر الشراء</span><strong>${fmtOr(i.buy)}</strong></div>
+      <div><span>سعر البيع</span><strong>${fmtOr(i.sell)}</strong></div>
+      <div class="profit ${profit === null ? '' : profit >= 0 ? 'pos' : 'neg'}">
+        <span>الربح لكل ${esc(i.unit)}</span>
+        <strong>${profit === null ? '—' : fmt(profit)}</strong>
+        ${margin ? `<em>هامش ${margin}</em>` : ''}
+      </div>
+    </div>
+    <p class="note">آخر شراء: ${i.last ? esc(i.last) : '—'}</p>
+    ${changeLine}
+    <div class="row-actions">
+      <button class="btn small" data-act="buy" data-id="${id}" type="button">فاتورة شراء</button>
+      <button class="btn small" data-act="edit" data-id="${id}" type="button">تعديل</button>
+      <button class="btn small danger" data-act="del" data-id="${id}" type="button">حذف</button>
+    </div>
+  </article>`;
+}
+
+// ---------- filters and sorting ----------
+let itemFilter = 'all';
+const profitOf = i => (i.buy != null && i.sell != null) ? i.sell - i.buy : -Infinity;
+const riseOf = i => { const ch = changeOf(i.id); return (ch && ch.pct !== null) ? ch.pct : -Infinity; };
+function passesFilter(i){
+  if (itemFilter === 'nosell') return i.sell == null;
+  if (itemFilter === 'changed'){ const ch = changeOf(i.id); return !!ch && ch.pct !== null && Math.abs(ch.pct) >= ALERT_PCT; }
+  return true;
+}
+function compareItems(a, b){
+  switch ($('#sort').value){
+    case 'profit': return cmpDesc(profitOf(a), profitOf(b)) || byName(a, b);
+    case 'rise': return cmpDesc(riseOf(a), riseOf(b)) || byName(a, b);
+    case 'last': return (b.last || '').localeCompare(a.last || '') || byName(a, b);
+    default: return byName(a, b);
+  }
+}
+const cmpDesc = (x, y) => x === y ? 0 : (y > x ? 1 : -1);
 
 function renderItems(){
-  const q = norm($('#search').value).toLowerCase();
-  const list = sortedItems().filter(i =>
-    (catFilter === 'الكل' || i.cat === catFilter) &&
-    (!q || i.name.toLowerCase().includes(q) || i.unit.toLowerCase().includes(q)));
-  $('#items').innerHTML = list.length ? list.map(i => {
-    const p = profitOf(i), m = marginOf(i);
-    return `<tr>
-      <td class="name">${esc(i.name)}</td>
-      <td>${esc(i.unit)}</td>
-      <td class="price-buy"><strong>${fmtOr(i.buy)}</strong></td>
-      <td class="price-sell"><strong>${fmtOr(i.sell)}</strong></td>
-      <td class="${p === null ? 'muted' : (p >= 0 ? 'gain' : 'loss')}">${p === null ? 'ناقص سعر' : `${fmt(p)} جنيه <span class="muted">في كل ${esc(i.unit)}</span>`}</td>
-      <td>${m === null ? '—' : fmt(m) + '%'}</td>
-      <td>${esc(i.last || '—')}</td>
-      <td class="act">
-        <button type="button" data-act="buy" data-id="${esc(i.id)}">شراء</button>
-        <button type="button" data-act="edit" data-id="${esc(i.id)}">تعديل</button>
-        <button type="button" data-act="del" data-id="${esc(i.id)}" class="del">حذف</button>
-      </td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="8" class="empty">${q || catFilter !== 'الكل' ? 'لا يوجد صنف مطابق' : (db ? 'لسه ما فيش أصناف. ضيف أول صنف من فوق، أو اضغط زرار إضافة الأصناف المبدئية.' : 'جاري التحميل...')}</td></tr>`;
-  renderCatFilter();
+  const q = norm($('#q').value).toLowerCase();
+  const list = items
+    .filter(i => (!q || i.name.toLowerCase().includes(q)) && passesFilter(i))
+    .sort(compareItems);
+  $('#itemCount').textContent = list.length ? `${list.length} صنف` : '';
+  $('#itemList').innerHTML = list.length
+    ? list.map(itemCard).join('')
+    : `<div class="empty">${items.length ? 'مفيش صنف بالاسم ده.' : 'ما فيش أصناف لسه. ضيف صنف جديد، أو أضف أصناف الشيت من تحت.'}</div>`;
+}
+
+function buyRow(b){
+  const it = itemById(b.itemId);
+  const name = it ? it.name : (b.item || 'صنف محذوف');
+  const unit = b.entered?.unit || (it ? it.unit : b.unit);
+  const q = enteredQty(b);
+  const total = totalOf(b);
+  const per = q ? total / q : 0;
+  const id = esc(b.id);
+  return `<article class="card">
+    <div class="buy-top"><strong>${esc(name)}</strong><span class="amount">${fmt(total)} جنيه</span></div>
+    <div class="buy-meta">${esc(b.date || '')} · ${b.inv ? 'فاتورة ' + esc(b.inv) : 'بدون رقم'} · ${fmt(q)} ${esc(unit)} · سعر ${esc(unit)} الواحدة ${fmt(per)}</div>
+    <div class="row-actions">
+      <button class="btn small" data-act="bedit" data-id="${id}" type="button">تعديل</button>
+      <button class="btn small danger" data-act="bdel" data-id="${id}" type="button">حذف</button>
+    </div>
+  </article>`;
 }
 
 function renderBuys(){
-  const bq = norm(($('#buySearch') || {value: ''}).value).toLowerCase();
-  const list = [...buys].filter(b => {
-    if (!bq) return true;
-    const it = itemById(b.itemId);
-    const name = (it ? it.name : (b.item || '')).toLowerCase();
-    return name.includes(bq) || String(b.inv || '').toLowerCase().includes(bq);
-  }).sort(byLatest);
-  const shown = list.slice(0, 200);
-  $('#buys').innerHTML = shown.length ? shown.map(b => {
-    const it = itemById(b.itemId);
-    const name = it ? it.name : (b.item || '');
-    const unit = it ? it.unit : (b.unit || '');
-    return `<tr>
-      <td>${esc(b.date)}</td>
-      <td>${esc(b.inv || '—')}</td>
-      <td class="name">${esc(name)}</td>
-      <td>${fmt(b.qty)} ${esc(unit)}</td>
-      <td>${fmt(b.buy)}</td>
-      <td>${fmt((Number(b.qty) || 0) * (Number(b.buy) || 0))}</td>
-      <td class="act"><button type="button" class="del" data-bact="delbuy" data-id="${esc(b.id)}">حذف</button></td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="7" class="empty">لا توجد مشتريات بعد</td></tr>`;
-  $('#buysNote').hidden = list.length <= 200;
-  $('#buysNote').textContent = `بيعرض أحدث 200 فاتورة من ${list.length}. الاستيراد والتصدير بيشتغلوا على الكل.`;
+  const q = norm($('#bq').value).toLowerCase();
+  const matches = buys.filter(b => !q
+    || (b.item || '').toLowerCase().includes(q)
+    || (itemById(b.itemId)?.name || '').toLowerCase().includes(q)
+    || String(b.inv || '').toLowerCase().includes(q));
+  const list = matches.sort(byDateDesc).slice(0, 40);
+  $('#buyCount').textContent = buys.length ? (q ? `${matches.length} من ${buys.length}` : `${buys.length} فاتورة`) : '';
+  $('#buyList').innerHTML = list.length ? list.map(buyRow).join('') : '<div class="empty">لسه ما فيش فواتير شراء.</div>';
 }
 
-function renderSelect(){
-  const sel = $('#b-item');
-  const cur = sel.value;
-  sel.innerHTML = items.length
-    ? sortedItems().map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${esc(i.unit)})</option>`).join('')
-    : '<option value="">ضيف صنف الأول</option>';
-  if (items.some(i => i.id === cur)) sel.value = cur;
+function renderKpis(){
+  $('#kItems').textContent = items.length;
+  $('#kBuys').textContent = buys.length;
+  $('#kNoSell').textContent = items.filter(i => i.sell == null).length;
 }
 
-// Quick search: price, profit and last purchase for each matching item.
-function renderQuick(){
-  const q = norm($('#quick').value).toLowerCase();
-  const box = $('#quickRes');
-  if (!q){
-    box.innerHTML = '<div class="muted">اكتب اسم الصنف أو جزء منه عشان تشوف سعره وآخر شراء.</div>';
-    return;
-  }
-  const list = sortedItems().filter(i => i.name.toLowerCase().includes(q)).slice(0, 10);
-  if (!list.length){
-    box.innerHTML = '<div class="empty">مفيش صنف بالاسم ده. ضيفه من فورم "صنف جديد" تحت.</div>';
-    return;
-  }
-  box.innerHTML = list.map(i => {
-    const last = lastBuyOf(i);
-    const prev = buys.filter(b => b.itemId === i.id).sort(byLatest)[1];
-    const ct = last && prev ? changeTxt(last.buy, prev.buy) : '';
-    const lastTxt = last ? `${fmt(last.buy)} (${esc(last.date)})${ct ? ' — ' + ct : ''}` : '—';
-    const p = profitOf(i);
-    return `<div class="qrow">
-      <div><strong>${esc(i.name)}</strong> <span class="tag">${esc(i.cat)}</span> <span class="muted">${esc(i.unit)}</span></div>
-      <div class="qnums">
-        <span>شراء: <strong>${fmtOr(i.buy)}</strong></span>
-        <span>بيع: <strong>${fmtOr(i.sell)}</strong></span>
-        <span>كسبك في كل ${esc(i.unit)}: <strong class="${p === null ? 'muted' : (p >= 0 ? 'gain' : 'loss')}">${p === null ? 'ناقص سعر' : fmt(p) + ' جنيه'}</strong></span>
-        <span>آخر شراء: <strong>${lastTxt}</strong></span>
-      </div>
-      ${equivTxt(i)}
-      <div class="row-btns">
-        <button type="button" data-q="buy" data-id="${esc(i.id)}">سجل شراء</button>
-        <button type="button" data-q="hist" data-id="${esc(i.id)}">آخر الفواتير</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// Last 5 purchase invoices of the item picked from quick search.
-function renderHist(){
-  const box = $('#quickHist');
-  const it = itemById(histId);
-  if (!it){ box.hidden = true; box.innerHTML = ''; return; }
-  const rows = buys.filter(b => b.itemId === it.id).sort(byLatest).slice(0, 5);
-  box.hidden = false;
-  box.innerHTML = `<h3>آخر فواتير: ${esc(it.name)}</h3>` + (rows.length
-    ? `<div class="scroll"><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الكمية</th><th>سعر الوحدة</th></tr></thead><tbody>${rows.map(b => `<tr><td>${esc(b.date)}</td><td>${esc(b.inv || '—')}</td><td>${fmt(b.qty)}</td><td>${fmt(b.buy)}</td></tr>`).join('')}</tbody></table></div>`
-    : '<div class="empty">مفيش فواتير للصنف ده بعد.</div>');
-}
-
-// Price increases between the last two purchases of each item, biggest first.
-function priceAlerts(){
-  const th = Math.max(1, Number($('#alertPct').value) || 10);
-  return items.map(it => {
-    const bs = buys.filter(b => b.itemId === it.id).sort(byLatest);
-    if (bs.length < 2) return null;
-    const a = bs[0], p = bs[1];
-    if (!(p.buy > 0)) return null;
-    const pct = (a.buy - p.buy) / p.buy * 100;
-    return pct >= th ? {it, a, p, pct} : null;
-  }).filter(Boolean).sort((x, y) => y.pct - x.pct);
-}
-
-function renderAlerts(){
-  const th = Math.max(1, Number($('#alertPct').value) || 10);
-  const list = priceAlerts();
-  $('#alerts').innerHTML = list.length ? list.map(r =>
-    `<div class="arow">
-      <span><strong>${esc(r.it.name)}</strong> <span class="tag">${esc(r.it.cat)}</span></span>
-      <span>من <strong>${fmt(r.p.buy)}</strong> (${esc(r.p.date)}) إلى <strong>${fmt(r.a.buy)}</strong> (${esc(r.a.date)})</span>
-      <span class="warn">+${fmt(r.pct)}% (+${fmt(r.a.buy - r.p.buy)} جنيه)</span>
-    </div>`).join('')
-    : `<div class="empty">مفيش زيادة في الأسعار من ${fmt(th)}% أو أكتر.</div>`;
-}
-
-// Highest and lowest margins, so it is clear which items earn well.
-function renderMargins(){
-  const rows = items.map(i => ({i, m: marginOf(i)})).filter(r => r.m !== null);
-  const top = [...rows].sort((a, b) => b.m - a.m).slice(0, 5);
-  const low = [...rows].sort((a, b) => a.m - b.m).slice(0, 5);
-  const line = r => `<div class="arow">
-    <span><strong>${esc(r.i.name)}</strong> <span class="tag">${esc(r.i.cat)}</span></span>
-    <span>ربح ${fmt(profitOf(r.i))} لكل ${esc(r.i.unit)}</span>
-    <span class="${r.m >= 0 ? 'gain' : 'loss'}">${fmt(r.m)}%</span>
-  </div>`;
-  $('#margins').innerHTML = rows.length
-    ? `<div class="muted" style="margin-bottom:4px">الأعلى هامشاً</div>${top.map(line).join('')}<div class="muted" style="margin:12px 0 4px">الأقل هامشاً</div>${low.map(line).join('')}`
-    : '<div class="empty">حط أسعار البيع والشراء عشان تظهر الهوامش هنا.</div>';
-}
-
-function renderUnits(){
-  items.forEach(i => ensureUnitOption(i.unit));
+function renderDatalist(){
+  $('#buyItems').innerHTML = [...items].sort(byName).map(i => `<option value="${esc(labelOf(i))}"></option>`).join('');
 }
 
 function renderAll(){
-  renderStats(); renderItems(); renderBuys(); renderSelect(); renderUnits();
-  renderQuick(); renderHist(); renderAlerts(); renderMargins();
-  updateBuyInfo();
+  renderKpis();
+  renderItems();
+  renderBuys();
+  renderDatalist();
 }
 
-// Accepted unit names when importing (Arabic and English spellings).
-const UNIT_ALIAS = {'قطعة':'قطعة','قطعه':'قطعة','pcs':'قطعة','كيلو':'كيلو','كيلوجرام':'كيلو','كجم':'كيلو','kg':'كيلو','جرام':'جرام','غرام':'جرام','جم':'جرام','g':'جرام','لتر':'لتر','l':'لتر','علبة':'علبة','علبه':'علبة','زجاجة':'زجاجة','زجاجه':'زجاجة','كرتونة':'كرتونة','شيكارة':'شيكارة'};
-
-// Units already used by saved items stay selectable, so nothing breaks.
-function ensureUnitOption(u){
-  const sel = $('#i-unit');
-  if (u && ![...sel.options].some(o => o.value === u)) sel.add(new Option(u, u));
+// ---------- item dialog ----------
+function fillUnits(sel, value){
+  const list = UNITS.includes(value) ? UNITS : [...UNITS, value];
+  sel.innerHTML = list.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+  sel.value = value;
 }
 
-function updatePreview(){
-  const b = numOrNull($('#i-buy').value), s = numOrNull($('#i-sell').value);
-  const unit = norm($('#i-unit').value) || 'قطعة';
-  if (b === null || s === null){ $('#preview').innerHTML = '&nbsp;'; return; }
-  const p = s - b, m = s > 0 ? p / s * 100 : null;
-  $('#preview').innerHTML = `كسبك في كل ${esc(unit)}: <span class="${p >= 0 ? 'gain' : 'loss'}">${fmt(p)} جنيه</span>`
-    + ` — الهامش: ${m === null ? '—' : fmt(m) + '%'}`;
-}
-
-function updateBuyTotal(){
-  const q = parseFloat($('#b-qty').value), p = parseFloat($('#b-price').value);
-  $('#buyTotal').textContent = (Number.isFinite(q) && Number.isFinite(p)) ? `الإجمالي: ${fmt(q * p)}` : '';
-}
-
-/* ---------- item form ---------- */
-function resetItemForm(){
-  editingId = null;
-  $('#itemTitle').textContent = 'صنف جديد';
-  $('#itemForm').reset();
-  $('#i-unit').value = 'قطعة';
-  $('#i-cat').value = 'أخرى';
-  $('#btnItemSave').textContent = 'إضافة الصنف';
-  $('#btnItemCancel').hidden = true;
+function openItem(id){
+  editItemId = id || null;
+  const it = id ? itemById(id) : null;
+  $('#dlgItemTitle').textContent = it ? 'تعديل صنف' : 'صنف جديد';
+  $('#fName').value = it ? it.name : '';
+  fillUnits($('#fUnit'), it ? it.unit : 'قطعة');
+  const locked = !!(it && buysOf(it.id).length);
+  $('#fUnit').disabled = locked;
+  $('#fUnitHint').textContent = locked ? 'الوحدة مقفولة لأن فيه فواتير على الصنف ده.' : '';
+  $('#fSell').value = (it && it.sell != null) ? it.sell : '';
   $('#itemMsg').textContent = '';
-  updatePreview();
+  $('#dlgItem').showModal();
+  $('#fName').focus();
 }
 
-function startEdit(id){
-  const it = itemById(id);
-  if (!it) return;
-  editingId = id;
-  $('#itemTitle').textContent = 'تعديل الصنف';
-  $('#i-name').value = it.name;
-  $('#i-cat').value = it.cat;
-  ensureUnitOption(it.unit);
-  $('#i-unit').value = it.unit;
-  $('#i-buy').value = it.buy ?? '';
-  $('#i-sell').value = it.sell ?? '';
-  $('#i-conv-unit').value = it.conv ? it.conv.unit : '';
-  $('#i-conv-factor').value = it.conv ? it.conv.factor : '';
-  $('#btnItemSave').textContent = 'حفظ التعديل';
-  $('#btnItemCancel').hidden = false;
-  updatePreview();
-  $('#itemCard').scrollIntoView({behavior: 'smooth'});
-  $('#i-name').focus();
-}
-
-$('#itemForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!db) return say('#itemMsg', 'مش قادر أتصل بقاعدة البيانات. راجع الإعداد.');
-  if (busy) return;
-  const name = norm($('#i-name').value);
-  const cat = 'أخرى'; // categories are not used in this version
-  const unit = norm($('#i-unit').value) || 'قطعة';
-  const buy = numOrNull($('#i-buy').value), sell = numOrNull($('#i-sell').value);
-  const convUnit = norm($('#i-conv-unit').value);
-  const convFactor = numOrNull($('#i-conv-factor').value);
-  const conv = (convUnit && convFactor > 0) ? {unit: convUnit, factor: convFactor} : null;
-
-  if (!name) return say('#itemMsg', 'اكتب اسم الصنف.');
-  if ((buy !== null && buy < 0) || (sell !== null && sell < 0)) return say('#itemMsg', 'الأسعار لازم تكون أرقام موجبة.');
-  const k = keyOf(name, unit);
-  if (items.some(i => i.id !== editingId && keyOf(i.name, i.unit) === k))
-    return say('#itemMsg', 'الصنف ده موجود قبل كده بنفس الوحدة.');
-
-  setBusy(true);
-  try {
-    if (editingId){
-      await db.collection(I).doc(editingId).update({name, cat, unit, buy, sell, conv});
-    } else {
-      await db.collection(I).doc(genId()).set({name, cat, unit, buy, sell, conv, last: '', ts: Date.now()});
-    }
-    const done = editingId ? 'تم حفظ التعديل.' : `تم حفظ الصنف "${name}".`;
-    resetItemForm();
-    say('#itemMsg', done, true);
-  } catch (err) {
-    say('#itemMsg', errText(err));
-  }
-  setBusy(false);
-});
-
-$('#btnItemCancel').addEventListener('click', resetItemForm);
-['#i-buy','#i-sell','#i-unit'].forEach(id => $(id).addEventListener('input', updatePreview));
-$('#i-unit').addEventListener('change', updatePreview);
-$('#alertPct').addEventListener('input', renderAlerts);
-
-async function deleteItem(id){
-  if (!db) return;
-  setBusy(true);
-  try {
-    for (const b of buys.filter(x => x.itemId === id)) await db.collection(B).doc(b.id).delete();
-    await db.collection(I).doc(id).delete();
-    if (editingId === id) resetItemForm();
-    if (histId === id) histId = null;
-  } catch (err) {
-    say('#itemMsg', errText(err));
-  }
-  setBusy(false);
-}
-
-// Adds the starter list. Existing items with the same name and unit are skipped.
-async function seedItems(){
-  if (!db || busy) return;
-  setBusy(true);
-  let n = 0;
-  try {
-    const have = new Set(items.map(i => keyOf(i.name, i.unit)));
-    for (const s of SEED){
-      if (have.has(keyOf(s.name, s.unit))) continue;
-      await db.collection(I).doc(genId()).set({name: s.name, unit: s.unit, cat: 'أخرى', buy: null, sell: null, last: '', ts: Date.now()});
-      have.add(keyOf(s.name, s.unit));
-      n++;
-    }
-    say('#itemMsg', n ? `أضيف ${n} صنف. دلوقتي ضيف الأسعار.` : 'كل الأصناف المبدئية موجودة قبل كده.', true);
-  } catch (err) {
-    say('#itemMsg', errText(err));
-  }
-  setBusy(false);
-}
-$('#btnSeed').addEventListener('click', seedItems);
-
-/* ---------- purchase form ---------- */
-// Latest purchase of an item, by date.
-function lastBuyOf(it){
-  if (!it) return null;
-  return buys.filter(x => x.itemId === it.id).sort(byLatest)[0] || null;
-}
-
-// Change from one price to another, in pounds and percent.
-function changeTxt(now, before){
-  if (now == null || before == null || !(before > 0)) return '';
-  const d = now - before, pct = d / before * 100;
-  if (Math.abs(d) < 0.005) return 'نفس السعر';
-  return d > 0
-    ? `<span class="loss">زيادة ${fmt(d)} جنيه (${fmt(pct)}%)</span>`
-    : `<span class="gain">نقص ${fmt(-d)} جنيه (${fmt(-pct)}%)</span>`;
-}
-
-// Shows the last price paid and how the price being entered compares to it.
-function updateBuyInfo(){
-  updateBuyTotal();
-  const it = itemById($('#b-item').value);
-  const box = $('#lastBuy');
-  if (!it){ box.innerHTML = '&nbsp;'; return; }
-  const last = lastBuyOf(it);
-  if (!last){
-    box.innerHTML = it.buy == null
-      ? `أول شراء للصنف ده. ادخل سعره تحت.`
-      : `أول شراء مسجل. سعر الشراء الحالي: <strong>${fmt(it.buy)}</strong> لكل ${esc(it.unit)}`;
-    return;
-  }
-  const now = parseFloat($('#b-price').value);
-  const ct = Number.isFinite(now) ? changeTxt(now, last.buy * (purchaseFactor() || 1)) : '';
-  const cmp = ct ? ' — ' + ct : '';
-  box.innerHTML = `آخر سعر شراء: <strong>${fmt(last.buy)}</strong> لكل ${esc(it.unit)} (${esc(last.date)})${cmp}`;
-}
-
-// Price in the unit picked on the form (stored prices are per the item's own unit).
-function refreshBuyPrice(){
-  const it = itemById($('#b-item').value);
-  if (!it) return;
-  const f = purchaseFactor() || 1;
-  const last = lastBuyOf(it);
-  const base = last ? last.buy : (it.buy ?? null);
-  $('#b-price').value = base == null ? '' : +(base * f).toFixed(4);
-}
-$('#b-item').addEventListener('change', () => {
-  refreshBuyUnit();
-  refreshBuyPrice();
-  updateBuyInfo();
-});
-$('#b-unit').addEventListener('change', () => {
-  refreshBuyPrice();
-  updateBuyInfo();
-});
-$('#b-qty').addEventListener('input', updateBuyInfo);
-$('#b-price').addEventListener('input', updateBuyInfo);
-
-$('#buyForm').addEventListener('submit', async e => {
+$('#formItem').addEventListener('submit', async e => {
   e.preventDefault();
   if (busy || !db) return;
-  const it = itemById($('#b-item').value);
-  if (!it) return say('#buyMsg', 'اختار صنف الأول.');
-  const qty = parseFloat($('#b-qty').value), price = parseFloat($('#b-price').value);
-  const date = $('#b-date').value || todayISO();
-  const inv = norm($('#b-inv').value);
-  if (!(qty > 0)) return say('#buyMsg', 'الكمية لازم تكون أكبر من صفر.');
-  if (!(price >= 0)) return say('#buyMsg', 'اكتب سعر الوحدة كرقم.');
-  if (inv && buys.some(x => x.itemId === it.id && String(x.inv || '') === inv && x.date === date))
-    return say('#buyMsg', 'الفاتورة دي مسجلة قبل كده لنفس الصنف وبنفس التاريخ. لو دي فاتورة تانية، غيّر رقمها أو التاريخ.');
+  const msg = m => { $('#itemMsg').textContent = m; };
+  const name = norm($('#fName').value);
+  const unit = $('#fUnit').value || 'قطعة';
+  const sell = numOrNull($('#fSell').value);
+  if (!name) return msg('اكتب اسم الصنف.');
+  if (sell !== null && sell < 0) return msg('سعر البيع لازم يكون رقم موجب.');
+  if (items.some(i => i.id !== editItemId && keyOf(i.name, i.unit) === keyOf(name, unit)))
+    return msg('الصنف ده موجود بنفس الوحدة.');
 
-  const f = purchaseFactor();
-  if (!f) return say('#buyMsg', 'الوحدة دي مش مرتبطة بالصنف. اختار وحدة تانية، أو حط الوحدة الكبيرة في الصنف.');
-  const pu = $('#b-unit').value || it.unit;
-  const qtyBase = qty * f, priceBase = price / f;
   setBusy(true);
   try {
-    await db.collection(B).doc(genId()).set({
-      itemId: it.id, item: it.name, unit: it.unit, date, inv, qty: qtyBase, buy: priceBase, ts: Date.now(),
-      entered: {qty, unit: pu, price}
-    });
-    // The newest purchase sets the item's current buy price (in the item's own unit).
-    if (!it.last || date >= it.last) await db.collection(I).doc(it.id).update({buy: priceBase, last: date});
-    say('#buyMsg', `تم تسجيل ${fmt(qty)} ${pu} بإجمالي ${fmt(qty * price)}.`, true);
-    $('#b-qty').value = '';
-    $('#b-inv').value = '';
-    updateBuyInfo();
+    if (editItemId){
+      const patch = {name, sell};
+      if (!$('#fUnit').disabled) patch.unit = unit;
+      await db.collection(I).doc(editItemId).update(patch);
+      toast('اتحفظ التعديل.', true);
+    } else {
+      await db.collection(I).doc(genId()).set({name, unit, sell, buy: null, last: '', ts: Date.now()});
+      toast('اتضاف الصنف.', true);
+    }
+    $('#dlgItem').close();
   } catch (err) {
-    say('#buyMsg', errText(err));
+    msg(errText(err));
+  }
+  setBusy(false);
+});
+
+async function deleteItem(id){
+  const it = itemById(id);
+  if (!it) return;
+  if (buysOf(id).length) return toast('فيه فواتير على الصنف ده. امسح الفواتير الأول.');
+  const {id: _, ...data} = it;
+  try {
+    await db.collection(I).doc(id).delete();
+    toast(`اتحذف "${it.name}".`, true, async () => {
+      await db.collection(I).doc(id).set(data);
+      toast('رجع الصنف.', true);
+    });
+  } catch (err) {
+    toast(errText(err));
+  }
+}
+
+// ---------- purchase dialog ----------
+function findItemByText(text){
+  const t = norm(text);
+  return items.find(i => labelOf(i) === t) || items.find(i => i.name === t) || null;
+}
+
+function refreshUnitChoices(it, preferred){
+  const choices = unitChoices(it);
+  const sel = $('#bUnit');
+  sel.innerHTML = choices.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+  sel.value = (preferred && choices.includes(preferred)) ? preferred : (it ? it.unit : 'قطعة');
+  sel.disabled = choices.length === 1 && !!it;
+}
+
+function updateBuySummary(){
+  const it = findItemByText($('#bItem').value);
+  const q = toNum($('#bQty').value), total = toNum($('#bTotal').value);
+  const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
+  const f = factorFor(it, unit);
+  const box = $('#buySum');
+  if (!(q > 0) || !Number.isFinite(total)){
+    box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
+    return;
+  }
+  const per = total / q;
+  let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
+  if (it && f){
+    if (it.sell != null){
+      const sellPer = it.sell * f, profitPer = sellPer - per;
+      html += `<div class="sum-profit">سعر البيع: ${fmt(sellPer)} جنيه لكل ${esc(unit)} · الربح لكل ${esc(unit)}: <strong class="${profitPer >= 0 ? 'gain' : 'loss'}">${fmt(profitPer)} جنيه</strong></div>`;
+    } else {
+      html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
+    }
+  }
+  if (it && f){
+    if (it.buy != null){
+      const lastPer = it.buy * f;
+      const diff = per - lastPer;
+      const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
+      html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(unit)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
+        + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
+        + `</div>`;
+    } else {
+      html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
+    }
+  }
+  box.innerHTML = html;
+}
+
+function openBuy(itemId, bid){
+  editBuyId = bid || null;
+  const b = bid ? buys.find(x => x.id === bid) : null;
+  const it = itemId ? itemById(itemId) : (b ? itemById(b.itemId) : null);
+  $('#dlgBuyTitle').textContent = b ? 'تعديل فاتورة شراء' : 'فاتورة شراء جديدة';
+  $('#bItem').value = it ? labelOf(it) : '';
+  $('#bDate').value = b ? b.date : todayISO();
+  $('#bInv').value = b ? (b.inv || '') : '';
+  $('#bQty').value = b ? enteredQty(b) : '';
+  $('#bTotal').value = b ? +totalOf(b).toFixed(2) : '';
+  refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
+  updateBuySummary();
+  $('#buyMsg').textContent = '';
+  $('#dlgBuy').showModal();
+  $('#bItem').focus();
+}
+
+$('#bItem').addEventListener('input', () => {
+  const it = findItemByText($('#bItem').value);
+  refreshUnitChoices(it, $('#bUnit').value);
+  updateBuySummary();
+});
+['#bQty', '#bTotal', '#bUnit'].forEach(sel => $(sel).addEventListener('input', updateBuySummary));
+$('#bUnit').addEventListener('change', updateBuySummary);
+
+$('#formBuy').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy || !db) return;
+  const msg = m => { $('#buyMsg').textContent = m; };
+  const text = norm($('#bItem').value);
+  if (!text) return msg('اكتب اسم الصنف.');
+  const q = toNum($('#bQty').value), total = toNum($('#bTotal').value);
+  if (!(q > 0)) return msg('الكمية لازم تكون أكبر من صفر.');
+  if (!(total >= 0)) return msg('اكتب إجمالي الفاتورة كرقم.');
+  const date = $('#bDate').value || todayISO();
+  const inv = norm($('#bInv').value);
+  const unit = $('#bUnit').value || 'قطعة';
+
+  let it = findItemByText(text);
+  const f = factorFor(it, unit);
+  if (!f) return msg('الوحدة دي مش مناسبة للصنف ده. اختار الوحدة الأصلية للصنف.');
+  if (it && inv && buys.some(x => x.id !== editBuyId && x.itemId === it.id && String(x.inv || '') === inv && x.date === date))
+    return msg('الفاتورة دي مسجلة قبل كده لنفس الصنف وبنفس التاريخ. غيّر رقمها أو التاريخ.');
+
+  setBusy(true);
+  try {
+    let createdNew = false;
+    if (!it){
+      const rec = {name: text, unit, sell: null, buy: null, last: '', ts: Date.now()};
+      const id = genId();
+      await db.collection(I).doc(id).set(rec);
+      it = {id, ...rec};
+      items.push(it);
+      createdNew = true;
+    }
+
+    const qtyBase = q * f;
+    const rec = {
+      itemId: it.id, item: it.name, unit: it.unit, date, inv,
+      qty: qtyBase, buy: total / qtyBase, total,
+      entered: {qty: q, unit, price: total / q}, ts: Date.now()
+    };
+    const affected = new Set([it.id]);
+    let list;
+    if (editBuyId){
+      const old = buys.find(x => x.id === editBuyId);
+      if (old) affected.add(old.itemId);
+      await db.collection(B).doc(editBuyId).update(rec);
+      list = buys.map(x => x.id === editBuyId ? {...x, ...rec} : x);
+    } else {
+      const id = genId();
+      await db.collection(B).doc(id).set(rec);
+      list = [...buys, {...rec, id}];
+    }
+    for (const id of affected) await refreshItemPrice(id, list);
+
+    $('#dlgBuy').close();
+    toast(`اتسجلت الفاتورة: ${fmt(total)} جنيه.` + (createdNew ? ' الصنف اتضاف دلوقتي، ضيف سعر بيعه من قايمة الأصناف.' : ''), true);
+  } catch (err) {
+    msg(errText(err));
   }
   setBusy(false);
 });
 
 async function deleteBuy(bid){
-  if (!db) return;
-  const b = buys.find(x => x.id === bid);
-  if (!b) return;
-  setBusy(true);
+  const old = buys.find(x => x.id === bid);
+  if (!old) return;
+  const {id: _, ...data} = old;
   try {
     await db.collection(B).doc(bid).delete();
-    const it = itemById(b.itemId);
-    if (it){
-      const rest = buys.filter(x => x.itemId === it.id && x.id !== bid).sort(byLatest);
-      if (rest[0]) await db.collection(I).doc(it.id).update({buy: rest[0].buy, last: rest[0].date});
-      else await db.collection(I).doc(it.id).update({last: ''});
-    }
+    await refreshItemPrice(old.itemId, buys.filter(x => x.id !== bid));
+    toast('اتحذفت الفاتورة.', true, async () => {
+      await db.collection(B).doc(bid).set(data);
+      await refreshItemPrice(old.itemId, [...buys.filter(x => x.id !== bid), {...data, id: bid}]);
+      toast('رجعت الفاتورة.', true);
+    });
   } catch (err) {
-    say('#buyMsg', errText(err));
+    toast(errText(err));
   }
-  setBusy(false);
 }
 
-/* ---------- table and quick search actions ---------- */
-$('#items').addEventListener('click', e => {
+// ---------- list clicks ----------
+$('#itemList').addEventListener('click', e => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const id = btn.dataset.id;
-  if (btn.dataset.act === 'edit') return startEdit(id);
-  if (btn.dataset.act === 'buy'){
-    $('#b-item').value = id;
-    $('#b-item').dispatchEvent(new Event('change'));
-    $('#buyCard').scrollIntoView({behavior: 'smooth'});
-    $('#b-qty').focus();
-    return;
-  }
-  if (btn.dataset.act === 'del') tap(btn, () => deleteItem(id));
+  if (btn.dataset.act === 'buy') openBuy(id);
+  else if (btn.dataset.act === 'edit') openItem(id);
+  else if (btn.dataset.act === 'del') deleteItem(id);
 });
 
-$('#catFilter').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-cat]');
-  if (!btn) return;
-  catFilter = btn.dataset.cat;
-  renderItems();
-});
-
-$('#quickRes').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-q]');
+$('#buyList').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const id = btn.dataset.id;
-  if (btn.dataset.q === 'buy'){
-    $('#b-item').value = id;
-    $('#b-item').dispatchEvent(new Event('change'));
-    $('#buyCard').scrollIntoView({behavior: 'smooth'});
-    $('#b-qty').focus();
-    return;
-  }
-  histId = id;
-  renderHist();
+  if (btn.dataset.act === 'bedit') openBuy(null, id);
+  else if (btn.dataset.act === 'bdel') deleteBuy(id);
 });
 
-$('#buys').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-bact="delbuy"]');
-  if (btn) tap(btn, () => deleteBuy(btn.dataset.id));
+$('#q').addEventListener('input', renderItems);
+$('#bq').addEventListener('input', renderBuys);
+$('#sort').addEventListener('change', renderItems);
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]');
+  if (!b) return;
+  itemFilter = b.dataset.f;
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c === b));
+  renderItems();
+});
+// "/" jumps to the search box (when no dialog is open and we are not typing already).
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || document.querySelector('dialog[open]')) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  e.preventDefault();
+  $('#q').focus();
+});
+$('#btnNewItem').addEventListener('click', () => openItem());
+$('#btnNewBuy').addEventListener('click', () => openBuy());
+document.querySelectorAll('[data-close]').forEach(b => {
+  b.addEventListener('click', () => $('#' + b.dataset.close).close());
 });
 
-$('#search').addEventListener('input', renderItems);
-$('#buySearch').addEventListener('input', renderBuys);
-$('#quick').addEventListener('input', renderQuick);
-
-/* ---------- export (Excel and PDF files) ---------- */
-// Saves the file through a download link, so it works on phones and computers.
-async function saveFile(filename, data){
+// ---------- starter list ----------
+async function addStarterItems(){
+  if (busy || !db) return;
+  const have = new Set(items.map(i => keyOf(i.name, i.unit)));
+  const todo = SEED.filter(s => !have.has(keyOf(s.name, s.unit)));
+  if (!todo.length) return toast('أصناف الشيت كلها موجودة بالفعل.', true);
+  setBusy(true);
   try {
-    const type = filename.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    const url = URL.createObjectURL(new Blob([data], {type}));
-    const a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    say('#expMsg', `اتحفظ الملف: ${filename}`, true);
+    for (const s of todo){
+      await db.collection(I).doc(genId()).set({name: s.name, unit: s.unit, sell: null, buy: null, last: '', ts: Date.now()});
+    }
+    toast(`اتضاف ${todo.length} صنف. ضيف أسعار البيع من قايمة الأصناف.`, true);
   } catch (err) {
-    say('#expMsg', 'التحميل ما نجحش. جرب تاني.');
+    toast(errText(err));
   }
+  setBusy(false);
 }
+$('#btnStarter').addEventListener('click', addStarterItems);
 
+// ---------- files: export ----------
 function itemRows(){
-  const rows = [['الصنف','القسم','الوحدة','سعر الشراء','سعر البيع','الربح','الهامش %','آخر شراء']];
-  sortedItems().forEach(i => {
-    const m = marginOf(i), p = profitOf(i);
-    rows.push([i.name, i.cat, i.unit, i.buy ?? '', i.sell ?? '', p ?? '', m === null ? '' : Math.round(m * 100) / 100, i.last || '']);
+  const rows = [['الصنف', 'الوحدة', 'سعر الشراء', 'سعر البيع', 'الكسب لكل وحدة', 'آخر شراء']];
+  [...items].sort(byName).forEach(i => {
+    const profit = (i.buy != null && i.sell != null) ? +(i.sell - i.buy).toFixed(2) : '';
+    rows.push([i.name, i.unit, i.buy ?? '', i.sell ?? '', profit, i.last || '']);
   });
   return rows;
 }
 
 function buyRows(){
-  const rows = [['التاريخ','الفاتورة','الصنف','الوحدة','الكمية','سعر الوحدة','الإجمالي']];
-  [...buys].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.ts || 0) - (b.ts || 0)).forEach(b => {
+  const rows = [['التاريخ', 'الفاتورة', 'الصنف', 'الوحدة', 'الكمية', 'الإجمالي', 'سعر الوحدة']];
+  [...buys].sort(byDateAsc).forEach(b => {
     const it = itemById(b.itemId);
-    const total = Math.round((Number(b.qty) || 0) * (Number(b.buy) || 0) * 100) / 100;
-    rows.push([b.date, b.inv, it ? it.name : b.item, it ? it.unit : b.unit, b.qty, b.buy, total]);
+    const q = enteredQty(b);
+    const total = totalOf(b);
+    rows.push([b.date, b.inv || '', it ? it.name : (b.item || ''), b.entered?.unit || (it ? it.unit : b.unit), q, +total.toFixed(2), +(total / q).toFixed(2)]);
   });
   return rows;
 }
 
+async function saveFile(filename, data, type){
+  try {
+    const url = URL.createObjectURL(new Blob([data], {type}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast(`اتحفظ الملف: ${filename}`, true);
+  } catch (err) {
+    toast('التحميل ما نجحش. جرب تاني.');
+  }
+}
+
 async function exportExcel(sheetName, rows, filename){
-  if (!window.XLSX) return say('#expMsg', 'مكتبة الإكسل ما حمّلتش. جرب تحدّث الصفحة.');
-  say('#expMsg', 'بجهز ملف الإكسل...', true);
+  if (!window.XLSX) return toast('مكتبة الإكسل ما اتحمّلتش. حدّث الصفحة.');
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = rows[0].map(() => ({wch: 18}));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
   const data = XLSX.write(wb, {bookType: 'xlsx', type: 'array'});
-  await saveFile(filename, data);
+  await saveFile(filename, data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 
-// Draws the table on canvas (so Arabic renders correctly) and puts each page into a PDF.
+// Draws the table on a canvas so Arabic prints correctly, then puts each page into a PDF.
 async function exportPDF(title, rows, filename){
-  if (!window.jspdf) return say('#expMsg', 'مكتبة الـ PDF ما حمّلتش. جرب تحدّث الصفحة.');
-  say('#expMsg', 'بجهز ملف الـ PDF...', true);
+  if (!window.jspdf) return toast('مكتبة الـ PDF ما اتحمّلتش. حدّث الصفحة.');
   try { await document.fonts.load('700 26px Cairo'); await document.fonts.load('15px Cairo'); } catch (e) {}
-
-  const { jsPDF } = window.jspdf;
+  const {jsPDF} = window.jspdf;
   const head = rows[0];
   const body = rows.slice(1).map(r => r.map(v => typeof v === 'number' ? fmt(v) : v));
   const W = 1100, pad = 36, titleH = 64, headH = 40, rowH = 34, perPage = 26;
@@ -934,23 +873,17 @@ async function exportPDF(title, rows, filename){
     c.width = W; c.height = pageH;
     const g = c.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, pageH);
-    g.direction = 'rtl';
-    g.textAlign = 'right';
-    g.textBaseline = 'middle';
-
-    g.fillStyle = '#1d2320'; g.font = '700 26px Cairo';
+    g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillStyle = '#1b211e'; g.font = '700 26px Cairo';
     g.fillText(p === 0 ? title : `${title} (تابع)`, W - pad, pad + titleH / 2);
-
     const y0 = pad + titleH;
-    g.fillStyle = '#2e5b4e'; g.fillRect(pad, y0, W - pad * 2, headH);
+    g.fillStyle = '#1f4d43'; g.fillRect(pad, y0, W - pad * 2, headH);
     g.fillStyle = '#ffffff'; g.font = '700 16px Cairo';
     head.forEach((h, i) => g.fillText(String(h), W - pad - i * colW - 10, y0 + headH / 2));
-
-    const slice = body.slice(p * perPage, (p + 1) * perPage);
-    slice.forEach((row, r) => {
+    body.slice(p * perPage, (p + 1) * perPage).forEach((row, r) => {
       const y = y0 + headH + r * rowH;
-      if (r % 2 === 1){ g.fillStyle = '#f6f4ee'; g.fillRect(pad, y, W - pad * 2, rowH); }
-      g.fillStyle = '#1d2320'; g.font = '400 15px Cairo';
+      if (r % 2 === 1){ g.fillStyle = '#f4f5f2'; g.fillRect(pad, y, W - pad * 2, rowH); }
+      g.fillStyle = '#1b211e'; g.font = '400 15px Cairo';
       row.forEach((v, i) => {
         const full = String(v ?? '');
         let txt = full;
@@ -959,206 +892,114 @@ async function exportPDF(title, rows, filename){
         g.fillText(txt, W - pad - i * colW - 10, y + rowH / 2);
       });
     });
-
     if (p > 0) pdf.addPage([W, pageH]);
     pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, W, pageH);
   }
-  await saveFile(filename, pdf.output('arraybuffer'));
+  await saveFile(filename, pdf.output('arraybuffer'), 'application/pdf');
 }
 
-const todayFile = () => todayISO();
-$('#btnXlsxItems').addEventListener('click', () => exportExcel('الأصناف', itemRows(), `أصناف مولانا ${todayFile()}.xlsx`));
-$('#btnXlsxBuys').addEventListener('click', () => exportExcel('المشتريات', buyRows(), `مشتريات مولانا ${todayFile()}.xlsx`));
-$('#btnPdfItems').addEventListener('click', () => exportPDF('أصناف مولانا', itemRows(), `أصناف مولانا ${todayFile()}.pdf`));
-$('#btnPdfBuys').addEventListener('click', () => exportPDF('سجل المشتريات', buyRows(), `مشتريات مولانا ${todayFile()}.pdf`));
+const today = () => todayISO();
+$('#btnXItems').addEventListener('click', () => exportExcel('الأصناف', itemRows(), `أصناف مولانا ${today()}.xlsx`));
+$('#btnXBuys').addEventListener('click', () => exportExcel('المشتريات', buyRows(), `فواتير مولانا ${today()}.xlsx`));
+$('#btnPdfItems').addEventListener('click', () => exportPDF('أصناف مولانا', itemRows(), `أصناف مولانا ${today()}.pdf`));
 
-// Reads the first sheet of an Excel file into the paste box as CSV, then the normal import runs.
-async function importExcel(f){
-  if (!window.XLSX) return say('#impMsg', 'مكتبة الإكسل ما حمّلتش. جرب تحدّث الصفحة.');
-  try {
-    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
-    $('#importBox').value = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], {blankrows: false});
-    say('#impMsg', `اتقرا الملف "${f.name}". اضغط استيراد.`, true);
-  } catch (err) {
-    say('#impMsg', 'الملف ده مش مقروء. جرب تحفظه كإكسل أو CSV.');
-  }
-}
-
-/* ---------- import items ---------- */
+// ---------- files: import (items only) ----------
 function parseDelimited(text, delim){
   const out = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < text.length; i++){
     const c = text[i];
     if (q){
-      if (c === '"' && text[i+1] === '"'){ cell += '"'; i++; }
+      if (c === '"' && text[i + 1] === '"'){ cell += '"'; i++; }
       else if (c === '"'){ q = false; }
       else cell += c;
     } else if (c === '"'){ q = true; }
     else if (c === delim){ row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r'){
-      if (c === '\r' && text[i+1] === '\n') i++;
+      if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell); out.push(row); row = []; cell = '';
     } else cell += c;
   }
   if (cell !== '' || row.length){ row.push(cell); out.push(row); }
-  return out.filter(r => r.some(c => c.trim() !== ''));
+  return out.filter(r => r.some(c => String(c).trim() !== ''));
 }
 
-const HEADER_MAP = {
-  'الصنف':'name','name':'name','item':'name',
-  'القسم':'cat','التصنيف':'cat','cat':'cat','category':'cat',
-  'الوحدة':'unit','الوحده':'unit','unit':'unit',
-  'سعر الشراء':'buy','الشراء':'buy','buy':'buy',
-  'سعر البيع':'sell','البيع':'sell','sell':'sell'
-};
-
-$('#importFile').addEventListener('change', async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  if (/\.xlsx?$/i.test(f.name)){
-    await importExcel(f);
-    return;
-  }
-  $('#importBox').value = (await f.text()).replace(/^﻿/, '');
-  say('#impMsg', `اتقرا الملف "${f.name}". اضغط استيراد.`, true);
-});
-
-$('#btnImport').addEventListener('click', async () => {
+async function importFile(file){
   if (busy || !db) return;
-  const text = $('#importBox').value.replace(/^﻿/, '').trim();
-  if (!text) return say('#impMsg', 'مفيش محتوى للاستيراد.');
+  let rows;
+  try {
+    if (/\.xlsx?$/i.test(file.name)){
+      const wb = XLSX.read(await file.arrayBuffer(), {type: 'array'});
+      rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, blankrows: false});
+    } else {
+      const text = (await file.text()).replace(/^﻿/, '');
+      rows = parseDelimited(text, text.split(/\r?\n/)[0].includes('\t') ? '\t' : ',');
+    }
+  } catch (err) {
+    return toast('الملف ده مش مقروء. جرب تحفظه كإكسل أو CSV.');
+  }
+  if (!rows || !rows.length) return toast('الملف فاضي.');
 
-  const delim = text.split(/\r?\n/)[0].includes('\t') ? '\t' : ',';
-  let data = parseDelimited(text, delim);
-  const headerCols = data[0].map(h => HEADER_MAP[norm(h).toLowerCase()] || HEADER_MAP[norm(h)]);
-  let cols;
-  if (headerCols.includes('name') && headerCols.filter(Boolean).length >= 2){
-    cols = headerCols; data = data.slice(1);
+  // Find the columns from the header row; without one, use the first two columns.
+  const head = rows[0].map(h => norm(h).toLowerCase());
+  const pick = names => head.findIndex(h => names.includes(h));
+  let nameCol = pick(['الصنف', 'اسم الصنف', 'name', 'item']);
+  let unitCol = pick(['الوحدة', 'الوحده', 'unit']);
+  let data = rows;
+  if (nameCol >= 0){
+    data = rows.slice(1);
   } else {
-    cols = ['name','unit','buy','sell'];
+    nameCol = 0; unitCol = 1;
   }
 
-  const map = new Map(items.map(i => [keyOf(i.name, i.unit), {...i}]));
-  let added = 0, updated = 0, skipped = 0;
+  const have = new Set(items.map(i => keyOf(i.name, i.unit)));
+  let added = 0, skipped = 0;
   setBusy(true);
   try {
     for (const cells of data){
-      const get = key => { const i = cols.indexOf(key); return i >= 0 ? (cells[i] ?? '') : ''; };
-      const name = norm(get('name'));
-      const rawUnit = norm(get('unit'));
-      const unit = rawUnit ? (UNIT_ALIAS[rawUnit.toLowerCase()] || rawUnit) : 'قطعة';
-      const rawCat = norm(get('cat'));
-      const cat = CATS.includes(rawCat) ? rawCat : 'أخرى';
-      const b = toNum(get('buy')), s = toNum(get('sell'));
-      const buy = Number.isFinite(b) ? b : null, sell = Number.isFinite(s) ? s : null;
+      const name = norm(cells[nameCol]);
       if (!name){ skipped++; continue; }
-
+      const unit = normUnit(unitCol >= 0 ? cells[unitCol] : '');
       const k = keyOf(name, unit);
-      const it = map.get(k);
-      if (it){
-        if (it.buy !== buy || it.sell !== sell || it.cat !== cat){
-          await db.collection(I).doc(it.id).update({buy, sell, cat});
-          Object.assign(it, {buy, sell, cat});
-          updated++;
-        } else skipped++;
-      } else {
-        const id = genId();
-        await db.collection(I).doc(id).set({name, cat, unit, buy, sell, last: '', ts: Date.now()});
-        map.set(k, {id, name, cat, unit, buy, sell, last: ''});
-        added++;
-      }
+      if (have.has(k)){ skipped++; continue; }
+      have.add(k);
+      await db.collection(I).doc(genId()).set({name, unit, sell: null, buy: null, last: '', ts: Date.now()});
+      added++;
     }
-    say('#impMsg', `أضيف ${added}، اتحدّث ${updated}، واتجاهل ${skipped}.`, true);
+    toast(`اتضاف ${added} صنف، واتجاهل ${skipped} (موجود أو فاضي).`, true);
   } catch (err) {
-    say('#impMsg', errText(err));
+    toast(errText(err));
   }
   setBusy(false);
-});
-
-/* ---------- move old local data ---------- */
-function showLegacy(){
-  try {
-    const old = JSON.parse(localStorage.getItem(OLD_KEY) || '[]');
-    if (Array.isArray(old) && old.length) $('#legacy').hidden = false;
-  } catch (e) {}
 }
 
-$('#btnMigrate').addEventListener('click', async () => {
-  if (busy || !db) return;
-  let old = [];
-  try { old = JSON.parse(localStorage.getItem(OLD_KEY) || '[]'); } catch (e) {}
-  if (!Array.isArray(old) || !old.length){ $('#legacy').hidden = true; return; }
-
-  const map = new Map(items.map(i => [keyOf(i.name, i.unit), {...i}]));
-  setBusy(true);
-  try {
-    let n = 0;
-    for (const r of [...old].sort((a, b) => String(a.date).localeCompare(String(b.date)))){
-      const name = norm(r.item);
-      if (!name) continue;
-      const unit = norm(r.unit) || 'قطعة';
-      const buy = Number(r.buy) || 0, sell = Number(r.sell) || 0;
-      const date = r.date || todayISO();
-      const k = keyOf(name, unit);
-      let it = map.get(k);
-      if (!it){
-        const id = genId();
-        it = {id, name, cat: 'أخرى', unit, buy, sell, last: ''};
-        await db.collection(I).doc(id).set({name, cat: 'أخرى', unit, buy, sell, last: '', ts: Date.now()});
-        map.set(k, it);
-      }
-      await db.collection(B).doc(genId()).set({
-        itemId: it.id, item: name, unit, date, inv: norm(r.inv),
-        qty: Number(r.qty) || 0, buy, ts: Date.now() + n++
-      });
-      if (!it.last || date >= it.last){
-        it.last = date; it.buy = buy;
-        await db.collection(I).doc(it.id).update({buy, last: date});
-      }
-    }
-    localStorage.removeItem(OLD_KEY);
-    $('#legacy').hidden = true;
-  } catch (err) {
-    $('#legacy').querySelector('span').textContent = errText(err);
-  }
-  setBusy(false);
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) await importFile(f);
 });
 
-/* ---------- boot ---------- */
+// ---------- start ----------
 (async () => {
   try {
     db = makeDB(supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
-  } catch (e) { db = null; }
-
+  } catch (e) {
+    db = null;
+  }
   if (!db){
-    say('#status', 'مش قادر أتصل بقاعدة البيانات. راجع الإعداد.');
-    applyState();
+    toast('مش قادر أتصل بقاعدة البيانات.');
     renderAll();
-    showLegacy();
     return;
   }
-
-  say('#status', 'أي حد عنده الرابط يقدر يضيف الأصناف والمشتريات ويشوف نفس البيانات.', true);
-  applyState();
-
   db.collection(I).onSnapshot(snap => {
-    items = snap.docs.filter(d => d.exists).map(d => ({
-      name: '', cat: 'أخرى', unit: 'قطعة', buy: null, sell: null, last: '', ...d.data(), id: d.id
-    }));
+    items = snap.docs.filter(d => d.exists).map(d => ({name: '', unit: 'قطعة', buy: null, sell: null, last: '', ...d.data(), id: d.id}));
     renderAll();
-  }, err => say('#status', errText(err)));
-
+  }, err => toast(errText(err)));
   db.collection(B).onSnapshot(snap => {
     buys = snap.docs.filter(d => d.exists).map(d => ({...d.data(), id: d.id}));
     renderAll();
-  }, err => say('#status', errText(err)));
-
-  showLegacy();
+  }, err => toast(errText(err)));
+  renderAll();
 })();
-
-$('#b-date').value = todayISO();
-renderAll();
-updatePreview();
 </script>
 </body>
 </html>
