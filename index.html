@@ -84,7 +84,7 @@ h1{font-size:22px; margin:0}
 .undo{background:none; border:0; color:#9fe0c8; font:inherit; font-weight:700; cursor:pointer; margin-inline-start:10px; padding:0}
 .dates{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
 .dates input{height:44px; border:1px solid var(--line); border-radius:10px; padding:0 8px; font:inherit; background:var(--card); color:var(--ink)}
-.search:focus, .sugbox{position:fixed; z-index:30; list-style:none; margin:0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.15); max-height:260px; overflow:auto}
+.sugbox{position:fixed; z-index:30; list-style:none; margin:0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.15); max-height:260px; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y}
 .sugbox li{padding:11px 12px; border-radius:8px; cursor:pointer; font-size:15px}
 .sugbox li:active, .sugbox li:hover{background:var(--soft)}
 .field input:focus, .field select:focus, .sort:focus{outline:2px solid var(--brand); outline-offset:1px}
@@ -1216,10 +1216,11 @@ function showSug(input, list, onPick, limit = 8){
   placeSug();
 }
 function hideSug(){ sugBox.hidden = true; sugInput = null; }
-sugBox.addEventListener('pointerdown', e => {
+// Keep the input focused while the list is touched, so the list does not close before the tap.
+sugBox.addEventListener('pointerdown', e => { if (e.target.closest('li')) e.preventDefault(); });
+sugBox.addEventListener('click', e => {
   const li = e.target.closest('li');
   if (!li) return;
-  e.preventDefault();
   const x = sugList[+li.dataset.i], input = sugInput, pick = sugPick;
   hideSug();
   sugQuiet = true;
