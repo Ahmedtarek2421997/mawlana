@@ -532,6 +532,28 @@ function renderAll(){
   renderDatalist();
 }
 
+// ---------- dialogs and the back button ----------
+let dlgScroll = 0;
+function openDlg(id){
+  const d = document.getElementById(id);
+  if (d.open) return;
+  dlgScroll = window.scrollY;
+  d.showModal();
+  history.pushState({dlg: id}, '');
+}
+// Closing any dialog (button, Esc, or back) puts the page back where it was.
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('close', () => {
+    window.scrollTo(0, dlgScroll);
+    // A close from a button leaves its history step behind; remove it.
+    if (history.state && history.state.dlg === d.id) history.back();
+  });
+});
+// Back button: close the open dialog and stay on the page.
+window.addEventListener('popstate', () => {
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+});
+
 // ---------- item dialog ----------
 function fillUnits(sel, value){
   const list = UNITS.includes(value) ? UNITS : [...UNITS, value];
@@ -549,7 +571,7 @@ function openItem(id){
   $('#fUnitHint').textContent = (it && buysOf(it.id).length) ? 'لو غيّرت الوحدة، الفواتير القديمة هتفضل بالوحدة القديمة.' : '';
   $('#fSell').value = (it && it.sell != null) ? it.sell : '';
   $('#itemMsg').textContent = '';
-  $('#dlgItem').showModal();
+  openDlg('dlgItem');
   $('#fName').focus();
 }
 
@@ -664,7 +686,7 @@ function openBuy(itemId, bid){
   refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
   updateBuySummary();
   $('#buyMsg').textContent = '';
-  $('#dlgBuy').showModal();
+  openDlg('dlgBuy');
   $('#bItem').focus();
 }
 
