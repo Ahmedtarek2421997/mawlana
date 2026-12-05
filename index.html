@@ -1464,9 +1464,12 @@ async function startCamera(){
   try { await video.play(); } catch (e) {}
   let stopReader = () => {};
   scanStop = () => { stopReader(); stream.getTracks().forEach(t => t.stop()); video.srcObject = null; };
+  let det = null;
+  if (typeof window.BarcodeDetector === 'function'){
+    try { det = new BarcodeDetector({formats: BARCODE_FORMATS}); } catch (e) { det = null; }
+  }
   try {
-    if ('BarcodeDetector' in window){
-      const det = new BarcodeDetector({formats: BARCODE_FORMATS});
+    if (det){
       const timer = setInterval(async () => {
         if (video.readyState < 2) return;
         try {
@@ -1479,9 +1482,13 @@ async function startCamera(){
       msg.textContent = 'بنجهز قارئ الباركود...';
       await loadScanLib();
       if (!$('#dlgScan').open) return;
+      // Read the video frame by frame; the reader throws when no code is in view, which is normal.
       const reader = new ZXing.BrowserMultiFormatReader();
-      const ctl = await reader.decodeFromVideoElement(video, res => { if (res) finishScan(res.getText()); });
-      stopReader = () => { try { ctl.stop(); } catch (e) {} };
+      const timer = setInterval(() => {
+        if (video.readyState < 2) return;
+        try { finishScan(reader.decode(video).getText()); } catch (e) {}
+      }, 250);
+      stopReader = () => clearInterval(timer);
     }
     if ($('#dlgScan').open) msg.textContent = 'وجّه الكاميرا على الباركود، وهيتقري لوحده';
   } catch (err){
