@@ -120,6 +120,9 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
 .field input, .field select{height:44px; border:1px solid var(--line); border-radius:10px; padding:0 12px; font:inherit; background:var(--card); color:var(--ink); width:100%}
 .two{display:grid; grid-template-columns:1fr 1fr; gap:12px}
 .sum{background:var(--tint); border-radius:12px; padding:12px; margin:2px 0 10px; font-size:15px}
+.sum-main{font-size:16px; margin-bottom:6px}
+.calc{height:44px; display:flex; align-items:center; padding:0 12px; border:1px dashed var(--line); border-radius:10px; font-weight:700; font-size:16px}
+.lbl{font-size:14px; color:var(--ink)}
 .sum-note{color:var(--muted); font-size:13px; margin-top:6px}
 .msg{color:var(--loss); font-size:14px; min-height:20px; margin:4px 0 0}
 .hint{color:var(--muted); font-size:12px; margin:0}
@@ -289,11 +292,11 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     </div>
     <div class="two">
       <div class="field">
-        <label for="bQty">الكمية</label>
+        <label for="bQty" id="bQtyLbl">كام تشتري؟</label>
         <input id="bQty" type="number" inputmode="decimal" min="0" step="any" required>
       </div>
       <div class="field">
-        <label for="bUnit">الوحدة</label>
+        <label for="bUnit">بتشتري بوحدة إيه؟</label>
         <select id="bUnit"></select>
       </div>
     </div>
@@ -302,19 +305,20 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <input id="bPack" type="number" inputmode="decimal" min="0" step="any">
     </div>
     <div class="field">
-      <label for="bTotal">إجمالي الفاتورة (كل المبلغ اللي دفعته)</label>
+      <label for="bTotal">المبلغ اللي دفعته في الفاتورة كلها</label>
       <input id="bTotal" type="number" inputmode="decimal" min="0" step="any" required>
     </div>
     <div class="two">
       <div class="field">
-        <label for="bPrice">سعر الوحدة (تقدر تعدله)</label>
-        <input id="bPrice" type="number" inputmode="decimal" min="0" step="any">
+        <span class="lbl" id="bBuyLbl">سعر شراء الوحدة (محسوب)</span>
+        <div class="calc" id="bBuyBox">—</div>
       </div>
       <div class="field">
-        <label for="bSell">سعر البيع للوحدة</label>
+        <label for="bSell" id="bSellLbl">اكتب سعر البيع للوحدة</label>
         <input id="bSell" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري">
       </div>
     </div>
+    <p class="hint" id="bProfitLine"></p>
     <div class="sum" id="buySum"></div>
     <div class="msg" id="buyMsg" role="alert"></div>
     <div class="dlg-actions">
@@ -952,22 +956,25 @@ function updatePackRow(){
   const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
   const need = packNeeded(it, unit);
   $('#packRow').hidden = !need;
-  if (need) $('#bPackLbl').textContent = `كام ${baseUnit(it, unit)} في ${unit}؟`;
+  if (need) $('#bPackLbl').textContent = `ال${unit} الواحدة فيها كام ${baseUnit(it, unit)}؟`;
 }
 function updateBuySummary(){
   const it = findItemByText($('#bItem').value);
   const q = toNum($('#bQty').value), total = toNum($('#bTotal').value);
   const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
+  $('#bQtyLbl').textContent = `كام ${unit} اشتريت؟`;
   updatePackRow();
   const pack = numOrNull($('#bPack').value);
   const f = factorFor(it, unit, pack);
   const box = $('#buySum');
   if (!(q > 0) || !Number.isFinite(total)){
     box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
+    $('#bBuyBox').textContent = '—'; $('#bProfitLine').textContent = '';
     return;
   }
   if (packNeeded(it, unit) && !f){
     box.textContent = `اكتب كام ${baseUnit(it, unit)} في ${unit} عشان نحسب سعر القطعة.`;
+    $('#bBuyBox').textContent = '—'; $('#bProfitLine').textContent = '';
     return;
   }
   // Two prices side by side: the unit you bought in (carton...) and the item's own unit (piece, gram, kilo...).
@@ -975,9 +982,18 @@ function updateBuySummary(){
   const same = base === unit;
   const k = f || 1;
   const eBuy = total / q, bBuy = total / (q * k);
-  const sellBase = numOrNull($('#bSell').value) ?? (it ? it.sell : null);
+  const sellTyped = numOrNull($('#bSell').value);
+  const sellBase = sellTyped ?? (it ? it.sell : null);
+  $('#bBuyLbl').textContent = `سعر شراء ${base} (محسوب)`;
+  $('#bSellLbl').textContent = `اكتب سعر بيع ${base}`;
+  $('#bBuyBox').textContent = `${fmt(bBuy)} جنيه`;
+  $('#bProfitLine').innerHTML = (sellTyped != null)
+    ? `الربح لكل ${esc(base)}: <strong class="${sellTyped - bBuy >= 0 ? 'gain' : 'loss'}">${fmt(sellTyped - bBuy)} جنيه</strong>`
+    : '';
 
-  let html = `<div>سعر ${esc(unit)} (شراء): <strong>${fmt(eBuy)} جنيه</strong></div>`;
+  let html = '';
+  if (!same) html += `<div class="sum-main">الفاتورة دي: ${fmt(q)} ${esc(unit)} = <strong>${fmt(q * k)} ${esc(base)}</strong></div>`;
+  html += `<div>سعر ${esc(unit)} (شراء): <strong>${fmt(eBuy)} جنيه</strong></div>`;
   if (!same) html += `<div>سعر ${esc(base)} (شراء): <strong>${fmt(bBuy)} جنيه</strong></div>`;
   if (sellBase != null && f){
     const eSell = sellBase * k, eP = eSell - eBuy;
@@ -1012,7 +1028,6 @@ function openBuy(itemId, bid){
   $('#bInv').value = b ? (b.inv || '') : '';
   $('#bQty').value = b ? enteredQty(b) : '';
   $('#bTotal').value = b ? +totalOf(b).toFixed(2) : '';
-  $('#bPrice').value = (b && enteredQty(b)) ? +(totalOf(b) / enteredQty(b)).toFixed(4) : '';
   $('#bSell').value = (it && it.sell != null) ? it.sell : '';
   const bu = b ? (b.entered?.unit || (it && it.unit)) : null;
   $('#bPack').value = (b && it && packNeeded(it, bu) && enteredQty(b)) ? +(b.qty / enteredQty(b)).toFixed(4) : '';
@@ -1029,18 +1044,9 @@ $('#bItem').addEventListener('input', () => {
   refreshUnitChoices(it, $('#bUnit').value);
   updateBuySummary();
 });
-function syncPriceFromTotal(){
-  const q = toNum($('#bQty').value), t = toNum($('#bTotal').value);
-  if (document.activeElement !== $('#bPrice'))
-    $('#bPrice').value = (q > 0 && Number.isFinite(t)) ? +(t / q).toFixed(4) : '';
-}
-$('#bQty').addEventListener('input', () => { syncPriceFromTotal(); updateBuySummary(); });
-$('#bTotal').addEventListener('input', () => { syncPriceFromTotal(); updateBuySummary(); });
-$('#bPrice').addEventListener('input', () => {
-  const q = toNum($('#bQty').value), p = toNum($('#bPrice').value);
-  if (q > 0 && Number.isFinite(p)) $('#bTotal').value = +(q * p).toFixed(2);
-  updateBuySummary();
-});
+// Prices per unit are calculated from the total and the quantity; nothing to type twice.
+$('#bQty').addEventListener('input', updateBuySummary);
+$('#bTotal').addEventListener('input', updateBuySummary);
 $('#bSell').addEventListener('input', updateBuySummary);
 $('#bUnit').addEventListener('change', () => {
   const it = findItemByText($('#bItem').value);
