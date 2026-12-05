@@ -100,6 +100,8 @@ h1{font-size:22px; margin:0}
 .loss{color:var(--loss)}
 .note{color:var(--muted); font-size:13px; margin:10px 0 0}
 .row-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+.qedit{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line, #ccc)}
+.qedit input{flex:1 1 140px; min-width:0}
 .buy-list{display:grid; gap:8px}
 .buy-top{display:flex; justify-content:space-between; gap:8px}
 .amount{font-weight:700}
@@ -459,6 +461,7 @@ let items = [];
 let buys = [];
 let busy = false;
 let editItemId = null;
+let quickId = null; // item whose sell price is being changed from the list
 let editBuyId = null;
 
 // ---------- helpers ----------
@@ -634,9 +637,15 @@ function itemCard(i){
     ${packLines}
     <div class="row-actions">
       <button class="btn small" data-act="buy" data-id="${id}" type="button">فاتورة شراء</button>
+      <button class="btn small" data-act="qopen" data-id="${id}" type="button">غيّر سعر البيع</button>
       <button class="btn small" data-act="edit" data-id="${id}" type="button">تعديل</button>
       <button class="btn small danger" data-act="del" data-id="${id}" type="button">حذف</button>
     </div>
+    ${quickId === i.id ? `<div class="qedit">
+      <input class="qsell" type="number" inputmode="decimal" min="0" step="any" value="${i.sell != null ? esc(String(i.sell)) : ''}" placeholder="سعر البيع" aria-label="سعر البيع الجديد">
+      <button class="btn small primary" data-act="qsave" data-id="${id}" type="button">حفظ السعر</button>
+      <button class="btn small" data-act="qcancel" data-id="${id}" type="button">إلغاء</button>
+    </div>` : ''}
   </article>`;
 }
 
@@ -1084,7 +1093,29 @@ $('#itemList').addEventListener('click', e => {
   else if (btn.dataset.act === 'buy') openBuy(id);
   else if (btn.dataset.act === 'edit') openItem(id);
   else if (btn.dataset.act === 'del') deleteItem(id);
+  else if (btn.dataset.act === 'qopen'){ quickId = id; renderItems(); const q = document.querySelector(`#itemList .card .qsell`); if (q) q.focus(); }
+  else if (btn.dataset.act === 'qcancel'){ quickId = null; renderItems(); }
+  else if (btn.dataset.act === 'qsave') saveQuickSell(id, btn.closest('.card').querySelector('.qsell').value);
 });
+
+async function saveQuickSell(id, raw){
+  if (busy || !db) return;
+  const it = itemById(id);
+  if (!it) return;
+  const sell = numOrNull(raw);
+  if (sell !== null && sell < 0) return toast('سعر البيع لازم يكون رقم موجب.');
+  if (sell === (it.sell ?? null)){ quickId = null; renderItems(); return; }
+  setBusy(true);
+  try {
+    await db.collection(I).doc(id).update({sell, sellHist: addSellHist(it, sell, todayISO())});
+    quickId = null;
+    toast(`اتحفظ سعر ${it.name}.`, true);
+  } catch (err) {
+    toast(errText(err));
+  }
+  setBusy(false);
+  renderItems();
+}
 
 $('#buyList').addEventListener('click', e => {
   const btn = e.target.closest('button[data-act]');
