@@ -564,6 +564,12 @@ function itemCard(i){
   const changeLine = ch
     ? `<p class="note">كان ${fmt(ch.prev)} وبقى ${fmt(ch.cur)} (${ch.diff >= 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(ch.diff))} جنيه)</p>`
     : '';
+  const packLines = Object.entries(i.packs || {}).map(([pu, n]) => {
+    const pBuy = i.buy != null ? i.buy * n : null;
+    const pSell = i.sell != null ? i.sell * n : null;
+    const pP = (pBuy !== null && pSell !== null) ? pSell - pBuy : null;
+    return `<p class="note">${esc(pu)} (${fmt(n)} ${esc(i.unit)}): شراء <strong>${fmtOr(pBuy)}</strong> · بيع <strong>${fmtOr(pSell)}</strong> · الربح <strong class="${pP === null ? '' : pP >= 0 ? 'gain' : 'loss'}">${pP === null ? '—' : fmt(pP)}</strong></p>`;
+  }).join('');
   const id = esc(i.id);
   return `<article class="card">
     <header>
@@ -581,6 +587,7 @@ function itemCard(i){
     </div>
     <p class="note">آخر شراء: ${i.last ? esc(i.last) : '—'}</p>
     ${changeLine}
+    ${packLines}
     <div class="row-actions">
       <button class="btn small" data-act="buy" data-id="${id}" type="button">فاتورة شراء</button>
       <button class="btn small" data-act="edit" data-id="${id}" type="button">تعديل</button>
@@ -839,30 +846,37 @@ function updateBuySummary(){
     box.textContent = 'اكتب الكمية وإجمالي الفاتورة، وسعر الوحدة هيتحسب لوحده.';
     return;
   }
-  const per = total / q;
-  let html = `<div>سعر ${esc(unit)} الواحدة: <strong>${fmt(per)} جنيه</strong></div>`;
-  if (f && packNeeded(it, unit))
-    html += `<div>سعر ${esc(baseUnit(it, unit))} الواحدة: <strong>${fmt(total / (q * f))} جنيه</strong></div>`;
-  if (it && f){
-    const sellBase = numOrNull($('#bSell').value) ?? it.sell;
-    if (sellBase != null){
-      const sellPer = sellBase * f, profitPer = sellPer - per;
-      html += `<div class="sum-profit">سعر البيع: ${fmt(sellPer)} جنيه لكل ${esc(unit)} · الربح لكل ${esc(unit)}: <strong class="${profitPer >= 0 ? 'gain' : 'loss'}">${fmt(profitPer)} جنيه</strong></div>`;
-    } else {
-      html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
-    }
+  if (packNeeded(it, unit) && !f){
+    box.textContent = `اكتب كام ${baseUnit(it, unit)} في ${unit} عشان نحسب سعر القطعة.`;
+    return;
   }
-  if (it && f){
-    if (it.buy != null){
-      const lastPer = it.buy * f;
-      const diff = per - lastPer;
-      const pct = lastPer ? Math.abs(diff) / lastPer * 100 : 0;
-      html += `<div class="sum-note">آخر سعر شراء: ${fmt(lastPer)} جنيه لكل ${esc(unit)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
-        + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
-        + `</div>`;
-    } else {
-      html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
+  // Two prices side by side: the unit you bought in (carton...) and the item's own unit (piece, gram, kilo...).
+  const base = it ? it.unit : baseUnit(null, unit);
+  const same = base === unit;
+  const k = f || 1;
+  const eBuy = total / q, bBuy = total / (q * k);
+  const sellBase = numOrNull($('#bSell').value) ?? (it ? it.sell : null);
+
+  let html = `<div>سعر ${esc(unit)} (شراء): <strong>${fmt(eBuy)} جنيه</strong></div>`;
+  if (!same) html += `<div>سعر ${esc(base)} (شراء): <strong>${fmt(bBuy)} جنيه</strong></div>`;
+  if (sellBase != null && f){
+    const eSell = sellBase * k, eP = eSell - eBuy;
+    html += `<div class="sum-profit">سعر بيع ${esc(unit)}: ${fmt(eSell)} جنيه · الربح: <strong class="${eP >= 0 ? 'gain' : 'loss'}">${fmt(eP)} جنيه</strong></div>`;
+    if (!same){
+      const bP = sellBase - bBuy;
+      html += `<div class="sum-profit">سعر بيع ${esc(base)}: ${fmt(sellBase)} جنيه · الربح: <strong class="${bP >= 0 ? 'gain' : 'loss'}">${fmt(bP)} جنيه</strong></div>`;
     }
+  } else if (it && f){
+    html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
+  }
+  if (it && f && it.buy != null){
+    const last = it.buy, diff = bBuy - last;
+    const pct = last ? Math.abs(diff) / last * 100 : 0;
+    html += `<div class="sum-note">آخر سعر شراء: ${fmt(last)} جنيه لكل ${esc(base)}${it.last ? ' (' + esc(it.last) + ')' : ''}`
+      + (pct >= 0.5 ? ` — <span class="${diff > 0 ? 'loss' : 'gain'}">${diff > 0 ? 'زيادة' : 'نقص'} ${fmt(Math.abs(diff))} جنيه (${fmt(pct)}%)</span>` : '')
+      + `</div>`;
+  } else if (it && f){
+    html += `<div class="sum-note">أول شراء للصنف ده.</div>`;
   }
   box.innerHTML = html;
 }
@@ -1074,10 +1088,15 @@ $('#btnStarter').addEventListener('click', addStarterItems);
 
 // ---------- files: export ----------
 function itemRows(){
-  const rows = [['الصنف', 'الوحدة', 'سعر الشراء', 'سعر البيع', 'الكسب لكل وحدة', 'آخر شراء']];
+  const rows = [['الصنف', 'الوحدة', 'سعر الشراء', 'سعر البيع', 'الكسب لكل وحدة', 'الوحدة الكبيرة', 'عدد القطع فيها', 'سعر الكبيرة (شراء)', 'سعر الكبيرة (بيع)', 'الكسب للكبيرة', 'آخر شراء']];
   [...items].sort(byName).forEach(i => {
     const profit = (i.buy != null && i.sell != null) ? +(i.sell - i.buy).toFixed(2) : '';
-    rows.push([i.name, i.unit, i.buy ?? '', i.sell ?? '', profit, i.last || '']);
+    // first package unit the item was bought in (e.g. كرتونة) with its piece count
+    const [pu, n] = Object.entries(i.packs || {})[0] || [];
+    const pBuy = (pu && i.buy != null) ? +(i.buy * n).toFixed(2) : '';
+    const pSell = (pu && i.sell != null) ? +(i.sell * n).toFixed(2) : '';
+    const pP = (pBuy !== '' && pSell !== '') ? +(pSell - pBuy).toFixed(2) : '';
+    rows.push([i.name, i.unit, i.buy ?? '', i.sell ?? '', profit, pu || '', pu ? n : '', pBuy, pSell, pP, i.last || '']);
   });
   return rows;
 }
