@@ -32,7 +32,12 @@ h1{font-size:22px; margin:0}
 .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px}
 .kpi{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; cursor:pointer; font:inherit; color:inherit; text-align:start; width:100%}
 .kpi:active{background:var(--soft)}
-#dlgAll, #dlgBuys{width:min(720px, 96vw)}
+#dlgAll, #dlgBuys, #dlgDetail{width:min(720px, 96vw)}
+#dlgDetail .dlg{display:flex; flex-direction:column; gap:10px; max-height:86vh}
+#dlgDetail .dh{margin:12px 0 4px; font-size:15px}
+#dlgDetail .lcards{max-height:none}
+.name-btn{all:unset; cursor:pointer; font-weight:700; font-size:16px}
+.name-btn:hover{text-decoration:underline}
 #dlgAll .dlg, #dlgBuys .dlg{display:flex; flex-direction:column; gap:10px}
 #dlgAll h2, #dlgBuys h2{margin:0}
 .lcards{display:grid; gap:10px; max-height:70vh; overflow:auto; padding:2px}
@@ -43,7 +48,8 @@ h1{font-size:22px; margin:0}
 .kv b{font-size:16px}
 .lnote{color:var(--muted); font-size:13px; margin:10px 0 0}
 @media (max-width:600px){
-  #dlgAll, #dlgBuys{width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border-radius:0}
+  #dlgAll, #dlgBuys, #dlgDetail{width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border-radius:0}
+  #dlgDetail .dlg{max-height:none; min-height:100dvh; padding:16px}
   #dlgAll .dlg, #dlgBuys .dlg{min-height:100dvh; padding:16px}
   .lcards{max-height:none; flex:1}
 }
@@ -155,6 +161,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
         <button class="chip on" data-f="all" type="button">الكل</button>
         <button class="chip" data-f="nosell" type="button">من غير سعر بيع</button>
         <button class="chip" data-f="changed" type="button">الأسعار اتغيرت</button>
+        <button class="chip" data-f="loss" type="button">بيع بخسارة</button>
       </div>
       <select id="sort" class="sort" aria-label="ترتيب الأصناف">
         <option value="name">ترتيب: الاسم</option>
@@ -194,8 +201,8 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>ملفات</h2></div>
-    <div class="tools">
+    <div class="panel-head"><button class="btn" id="btnFiles" type="button" aria-expanded="false" aria-controls="filesTools">الملفات ▾</button></div>
+    <div class="tools" id="filesTools" hidden>
       <button class="btn" id="btnStarter" type="button">أضف أصناف الشيت</button>
       <label class="btn" style="cursor:pointer">استيراد أصناف (إكسل أو CSV)
         <input id="importFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
@@ -203,6 +210,9 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <button class="btn" id="btnXItems" type="button">تصدير الأصناف (إكسل)</button>
       <button class="btn" id="btnXBuys" type="button">تصدير الفواتير (إكسل)</button>
       <button class="btn" id="btnPdfItems" type="button">تصدير الأصناف (PDF)</button>
+      <button class="btn" id="btnBackup" type="button">نسخة احتياطية (ملف)</button>
+      <button class="btn" id="btnRestore" type="button">استعادة من نسخة احتياطية</button>
+      <input id="restoreFile" type="file" accept=".json,application/json" hidden>
     </div>
   </section>
 </main>
@@ -227,6 +237,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       </div>
     </div>
     <p class="hint" id="fUnitHint"></p>
+    <p class="hint" id="fSellHist"></p>
     <p class="hint">سعر الشراء بيتحسب لوحده من فواتير الشراء.</p>
     <div class="msg" id="itemMsg" role="alert"></div>
     <div class="dlg-actions">
@@ -305,6 +316,14 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <h2>كل فواتير الشراء</h2>
     <div class="full-list" id="allBuysBody"></div>
     <div class="dlg-actions"><button class="btn" type="button" data-close="dlgBuys">إغلاق</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgDetail">
+  <div class="dlg">
+    <h2 id="detailTitle"></h2>
+    <div id="detailBody"></div>
+    <div class="dlg-actions"><button class="btn" type="button" data-close="dlgDetail">إغلاق</button></div>
   </div>
 </dialog>
 
@@ -468,6 +487,31 @@ const totalOf = b => (b.total != null) ? b.total : (b.entered ? b.entered.qty * 
 // How many of the unit the invoice was entered in.
 const enteredQty = b => b.entered ? b.entered.qty : b.qty;
 
+// Sell price history: every change is kept with its date.
+function sellHistOf(it){ return (it && Array.isArray(it.sellHist)) ? it.sellHist : []; }
+function addSellHist(it, price, date){
+  const h = sellHistOf(it).slice();
+  if (!h.length && it && it.sell != null) h.push({date: '', price: it.sell}); // price before tracking started
+  h.push({date, price});
+  return h;
+}
+// Expected profit of one purchase invoice, at the sell price in force on its date.
+function invoiceProfit(b){
+  const it = itemById(b.itemId);
+  if (!it || !b.qty) return null;
+  const sellNow = sellAt(it, b.date || '');
+  if (sellNow == null) return null;
+  const total = totalOf(b);
+  return {sellNow, base: it.unit, perBase: sellNow - total / b.qty, whole: sellNow * b.qty - total};
+}
+// The sell price in force on a date: the latest change on or before it.
+function sellAt(it, date){
+  const h = sellHistOf(it).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (!h.length) return it ? (it.sell ?? null) : null;
+  const on = h.filter(x => (x.date || '') <= date).pop();
+  return on ? on.price : h[0].price;
+}
+
 function toast(msg, ok = false, undo = null){
   const el = $('#status');
   el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button class="undo" type="button">تراجع</button>' : '');
@@ -556,7 +600,7 @@ function itemCard(i){
   const profit = (i.buy != null && i.sell != null) ? i.sell - i.buy : null;
   const margin = (profit !== null && i.sell > 0) ? fmt(profit / i.sell * 100) + '%' : '';
   const ch = changeOf(i.id);
-  let badge = '';
+  let badge = (profit !== null && profit < 0) ? '<span class="badge loss">بيع بخسارة</span>' : '';
   if (ch && ch.pct !== null){
     if (ch.pct >= ALERT_PCT) badge = `<span class="badge up">زاد ${fmt(ch.pct)}%</span>`;
     else if (ch.pct <= -ALERT_PCT) badge = `<span class="badge down">نزل ${fmt(-ch.pct)}%</span>`;
@@ -573,7 +617,7 @@ function itemCard(i){
   const id = esc(i.id);
   return `<article class="card">
     <header>
-      <div><h3>${esc(i.name)}</h3><span class="unit">${esc(i.unit)}</span></div>
+      <div><h3><button class="name-btn" data-act="detail" data-id="${esc(i.id)}" type="button">${esc(i.name)}</button></h3><span class="unit">${esc(i.unit)}</span></div>
       ${badge}
     </header>
     <div class="prices">
@@ -602,6 +646,7 @@ const profitOf = i => (i.buy != null && i.sell != null) ? i.sell - i.buy : -Infi
 const riseOf = i => { const ch = changeOf(i.id); return (ch && ch.pct !== null) ? ch.pct : -Infinity; };
 function passesFilter(i){
   if (itemFilter === 'nosell') return i.sell == null;
+  if (itemFilter === 'loss') return i.buy != null && i.sell != null && i.sell < i.buy;
   if (itemFilter === 'changed'){ const ch = changeOf(i.id); return !!ch && ch.pct !== null && Math.abs(ch.pct) >= ALERT_PCT; }
   return true;
 }
@@ -646,6 +691,11 @@ function renderItems(){
     : `<div class="empty">${!items.length ? 'ما فيش أصناف لسه. ضيف صنف جديد، أو أضف أصناف الشيت من تحت.' : q ? 'مفيش صنف بالاسم ده. تقدر تضيفه من "صنف جديد".' : 'مفيش صنف بالشروط دي.'}</div>`;
 }
 
+function invoiceProfitLine(b){
+  const pr = invoiceProfit(b);
+  if (!pr) return '';
+  return `<div class="buy-meta">بيع وقتها ${fmt(pr.sellNow)} لكل ${esc(pr.base)} · الربح لكل ${esc(pr.base)}: <strong class="${pr.perBase >= 0 ? 'gain' : 'loss'}">${fmt(pr.perBase)}</strong> · ربح الفاتورة: <strong class="${pr.whole >= 0 ? 'gain' : 'loss'}">${fmt(pr.whole)} جنيه</strong></div>`;
+}
 function buyRow(b){
   const it = itemById(b.itemId);
   const name = it ? it.name : (b.item || 'صنف محذوف');
@@ -657,6 +707,7 @@ function buyRow(b){
   return `<article class="card">
     <div class="buy-top"><strong>${esc(name)}</strong><span class="amount">${fmt(total)} جنيه</span></div>
     <div class="buy-meta">${esc(b.date || '')} · ${b.inv ? 'فاتورة ' + esc(b.inv) : 'بدون رقم'} · ${fmt(q)} ${esc(unit)} · سعر ${esc(unit)} الواحدة ${fmt(per)}</div>
+    ${invoiceProfitLine(b)}
     <div class="row-actions">
       <button class="btn small" data-act="bedit" data-id="${id}" type="button">تعديل</button>
       <button class="btn small danger" data-act="bdel" data-id="${id}" type="button">حذف</button>
@@ -762,6 +813,10 @@ function openItem(id){
   $('#fUnit').disabled = false;
   $('#fUnitHint').textContent = (it && buysOf(it.id).length) ? 'لو غيّرت الوحدة، الفواتير القديمة هتفضل بالوحدة القديمة.' : '';
   $('#fSell').value = (it && it.sell != null) ? it.sell : '';
+  const hist = sellHistOf(it).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('#fSellHist').textContent = hist.length
+    ? 'تاريخ سعر البيع: ' + hist.map(x => `${x.date || 'قبل التسجيل'}: ${x.price == null ? 'اتشال' : fmt(x.price)}`).join(' · ')
+    : '';
   $('#itemMsg').textContent = '';
   openDlg('dlgItem');
   $('#fName').focus();
@@ -782,12 +837,15 @@ $('#formItem').addEventListener('submit', async e => {
   setBusy(true);
   try {
     if (editItemId){
+      const it = itemById(editItemId);
       const patch = {name, sell};
       if (!$('#fUnit').disabled) patch.unit = unit;
+      if (it && sell !== (it.sell ?? null)) patch.sellHist = addSellHist(it, sell, todayISO());
       await db.collection(I).doc(editItemId).update(patch);
       toast('اتحفظ التعديل.', true);
     } else {
-      await db.collection(I).doc(genId()).set({name, unit, sell, buy: null, last: '', ts: Date.now()});
+      await db.collection(I).doc(genId()).set({name, unit, sell, buy: null, last: '', ts: Date.now(),
+        sellHist: sell !== null ? [{date: todayISO(), price: sell}] : []});
       toast('اتضاف الصنف.', true);
     }
     $('#dlgItem').close();
@@ -989,8 +1047,8 @@ $('#formBuy').addEventListener('submit', async e => {
     for (const id of affected) await refreshItemPrice(id, list);
     if (packCount && (it.packs || {})[unit] !== packCount)
       await db.collection(I).doc(it.id).update({packs: {...(it.packs || {}), [unit]: packCount}});
-    if (sellTyped !== null && sellTyped !== it.sell)
-      await db.collection(I).doc(it.id).update({sell: sellTyped});
+    if (sellTyped !== null && sellTyped !== (it.sell ?? null))
+      await db.collection(I).doc(it.id).update({sell: sellTyped, sellHist: addSellHist(it, sellTyped, todayISO())});
 
     $('#dlgBuy').close();
     toast(`اتسجلت الفاتورة: ${fmt(total)} جنيه.` + (createdNew ? ' الصنف اتضاف دلوقتي، ضيف سعر بيعه من قايمة الأصناف.' : ''), true);
@@ -1022,7 +1080,8 @@ $('#itemList').addEventListener('click', e => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const id = btn.dataset.id;
-  if (btn.dataset.act === 'buy') openBuy(id);
+  if (btn.dataset.act === 'detail') openDetail(id);
+  else if (btn.dataset.act === 'buy') openBuy(id);
   else if (btn.dataset.act === 'edit') openItem(id);
   else if (btn.dataset.act === 'del') deleteItem(id);
 });
@@ -1261,6 +1320,69 @@ $('#importFile').addEventListener('change', async e => {
   if (f) await importFile(f);
 });
 
+// ---------- files: all file tools sit under one button ----------
+$('#btnFiles').addEventListener('click', () => {
+  const box = $('#filesTools');
+  box.hidden = !box.hidden;
+  $('#btnFiles').setAttribute('aria-expanded', String(!box.hidden));
+  $('#btnFiles').textContent = box.hidden ? 'الملفات ▾' : 'إخفاء الملفات ▴';
+});
+
+// ---------- backup: one JSON file with every item and invoice ----------
+function buildBackup(){
+  return {
+    app: 'mawlana',
+    version: 1,
+    date: new Date().toISOString(),
+    items: items.map(i => ({...i})),
+    buys: buys.map(b => ({...b}))
+  };
+}
+
+$('#btnBackup').addEventListener('click', () => {
+  saveFile(`نسخة مولانا ${today()}.json`, JSON.stringify(buildBackup(), null, 1), 'application/json');
+});
+
+$('#btnRestore').addEventListener('click', () => $('#restoreFile').click());
+$('#restoreFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) await restoreBackup(f);
+});
+
+async function restoreBackup(file){
+  if (busy || !db) return;
+  let bk;
+  try {
+    bk = JSON.parse(await file.text());
+  } catch (err) {
+    return toast('الملف ده مش مقروء. اختار ملف النسخة الاحتياطية.');
+  }
+  if (!bk || bk.app !== 'mawlana' || !Array.isArray(bk.items) || !Array.isArray(bk.buys)){
+    return toast('الملف ده مش نسخة احتياطية من البرنامج.');
+  }
+  const ok = confirm(`هترجع ${bk.items.length} صنف و${bk.buys.length} فاتورة من النسخة دي.\nاللي موجود بنفس الرقم هيتعدل، واللي اتمسح هيرجع. تكمل؟`);
+  if (!ok) return;
+
+  setBusy(true);
+  try {
+    for (const it of bk.items){
+      if (!it || !it.id) continue;
+      const {id, ...data} = it;
+      await db.collection(I).doc(String(id)).set(data);
+    }
+    for (const b of bk.buys){
+      if (!b || !b.id) continue;
+      const {id, ...data} = b;
+      await db.collection(B).doc(String(id)).set(data);
+    }
+    toast(`اترجعت ${bk.items.length} صنف و${bk.buys.length} فاتورة.`, true);
+  } catch (err) {
+    toast(errText(err));
+  }
+  setBusy(false);
+}
+
 // ---------- suggestions: our own list, so it shows on every phone ----------
 const sugBox = document.createElement('ul');
 sugBox.className = 'sugbox';
@@ -1343,6 +1465,49 @@ bindSuggest($('#bq'), matchItems, (x, input) => {
   input.dispatchEvent(new Event('input'));
 });
 
+// ---------- item page: everything about one item ----------
+function openDetail(id){
+  const it = itemById(id);
+  if (!it) return;
+  const bl = buysOf(id).sort(byDateDesc);
+  const hist = sellHistOf(it).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const qtyAll = bl.reduce((s, b) => s + b.qty, 0);
+  const spendAll = bl.reduce((s, b) => s + totalOf(b), 0);
+  const profit = (it.buy != null && it.sell != null) ? it.sell - it.buy : null;
+  const packs = Object.entries(it.packs || {}).map(([u, n]) => `${esc(u)} = ${fmt(n)} ${esc(it.unit)}`).join('، ') || '—';
+  $('#detailTitle').textContent = `${it.name} (${it.unit})`;
+  const invoices = bl.map(b => {
+    const pr = invoiceProfit(b);
+    return `<article class="card">
+      <div class="row-main"><strong>${esc(b.date || '')}</strong><span class="amount">${fmt(totalOf(b))} جنيه</span></div>
+      <div class="kv">
+        <div><span>الكمية</span><b>${fmt(enteredQty(b))} ${esc(b.entered?.unit || it.unit)}</b></div>
+        <div><span>سعر ${esc(it.unit)} (شراء)</span><b>${fmt(b.buy)}</b></div>
+        <div><span>رقم الفاتورة</span><b>${esc(b.inv || '—')}</b></div>
+        <div><span>الربح لكل ${esc(it.unit)} وقتها</span><b class="${pr && pr.perBase >= 0 ? 'gain' : 'loss'}">${pr ? fmt(pr.perBase) : '—'}</b></div>
+      </div>
+    </article>`;
+  }).join('');
+  const sells = hist.map(h => `<article class="card">
+      <div class="row-main"><strong>${esc(h.date || 'قبل التسجيل')}</strong><span class="amount">${h.price == null ? 'اتشال' : fmt(h.price) + ' جنيه'}</span></div>
+    </article>`).join('');
+  $('#detailBody').innerHTML = `
+    <div class="kv">
+      <div><span>سعر الشراء الحالي</span><b>${fmtOr(it.buy)}</b></div>
+      <div><span>سعر البيع الحالي</span><b>${fmtOr(it.sell)}</b></div>
+      <div><span>الربح لكل ${esc(it.unit)}</span><b class="${profit === null ? '' : profit >= 0 ? 'gain' : 'loss'}">${profit === null ? '—' : fmt(profit)}</b></div>
+      <div><span>إجمالي اتشري</span><b>${fmt(qtyAll)} ${esc(it.unit)}</b></div>
+      <div><span>إجمالي الإنفاق</span><b>${fmt(spendAll)} جنيه</b></div>
+      <div><span>عدد الفواتير</span><b>${bl.length}</b></div>
+    </div>
+    <p class="lnote">الكرتونة: ${packs}</p>
+    <h4 class="dh">الفواتير</h4>
+    ${invoices ? `<div class="lcards">${invoices}</div>` : '<p class="lnote">مفيش فواتير لسه.</p>'}
+    <h4 class="dh">تاريخ سعر البيع</h4>
+    ${sells ? `<div class="lcards">${sells}</div>` : '<p class="lnote">مفيش سعر بيع مسجل.</p>'}`;
+  openDlg('dlgDetail');
+}
+
 // ---------- full lists ----------
 function openAllItems(){
   const cards = [...items].sort(byName).map(i => {
@@ -1371,6 +1536,7 @@ function openAllBuys(){
     const it = itemById(b.itemId);
     const q = enteredQty(b), total = totalOf(b);
     const unit = b.entered?.unit || (it ? it.unit : b.unit);
+    const pr = invoiceProfit(b);
     return `<article class="card">
       <div class="row-main"><strong>${esc(it ? it.name : (b.item || 'صنف محذوف'))}</strong><span class="amount">${fmt(total)} جنيه</span></div>
       <div class="kv">
@@ -1378,6 +1544,7 @@ function openAllBuys(){
         <div><span>رقم الفاتورة</span><b>${esc(b.inv || '—')}</b></div>
         <div><span>الكمية</span><b>${fmt(q)} ${esc(unit)}</b></div>
         <div><span>سعر ${esc(unit)} الواحدة</span><b>${q ? fmt(total / q) : '—'}</b></div>
+        ${pr ? `<div><span>الربح لكل ${esc(pr.base)}</span><b class="${pr.perBase >= 0 ? 'gain' : 'loss'}">${fmt(pr.perBase)}</b></div><div><span>ربح الفاتورة</span><b class="${pr.whole >= 0 ? 'gain' : 'loss'}">${fmt(pr.whole)}</b></div>` : ''}
       </div>
     </article>`;
   }).join('');
