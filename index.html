@@ -1413,6 +1413,27 @@ $('#btnFiles').addEventListener('click', () => {
   $('#btnFiles').textContent = box.hidden ? 'الملفات ▾' : 'إخفاء الملفات ▴';
 });
 
+// Product name from public databases (food, drinks, cosmetics). Null when nothing is found.
+const NAME_SOURCES = ['https://world.openfoodfacts.org', 'https://world.openbeautyfacts.org'];
+async function lookupProductName(code){
+  for (const host of NAME_SOURCES){
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(`${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_ar,brands`, {signal: ctl.signal});
+      clearTimeout(timer);
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j.status !== 1 || !j.product) continue;
+      const name = String(j.product.product_name_ar || j.product.product_name || '').trim();
+      if (!name) continue;
+      const brand = String(j.product.brands || '').split(',')[0].trim();
+      return brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} ${brand}` : name;
+    } catch (e) { /* offline or not found: try the next source */ }
+  }
+  return null;
+}
+
 // ---------- barcode scanner ----------
 // Uses the phone camera. Chrome on Android reads codes natively; other browsers load ZXing once.
 const ZX_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
@@ -1550,13 +1571,18 @@ $('#scanManualOk').addEventListener('click', () => {
 $('#scanManual').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('#scanManualOk').click(); } });
 
 // Item form: fill the barcode field.
-$('#btnScanItem').addEventListener('click', () => openScanner(code => {
+$('#btnScanItem').addEventListener('click', () => openScanner(async code => {
   $('#fBarcode').value = code;
-  toast('اتقري الباركود. اضغط حفظ عشان يتسجل.', true);
+  if (!$('#fName').value.trim()){
+    toast('اتقري الباركود. بندور على اسم الصنف...', true);
+    const n = await lookupProductName(code);
+    if (n && !$('#fName').value.trim()) $('#fName').value = n;
+    toast(n ? 'اتلقى اسم الصنف. تقدر تعدله قبل الحفظ.' : 'الباركود اتقري. اكتب اسم الصنف واضغط حفظ.', true);
+  } else toast('اتقري الباركود. اضغط حفظ عشان يتسجل.', true);
 }));
 
 // Search: find the item by its barcode, or start a new item with it.
-$('#btnScanSearch').addEventListener('click', () => openScanner(code => {
+$('#btnScanSearch').addEventListener('click', () => openScanner(async code => {
   const it = items.find(i => i.barcode && keyCode(i.barcode) === code);
   if (it){
     $('#q').value = it.name;
@@ -1565,12 +1591,15 @@ $('#btnScanSearch').addEventListener('click', () => openScanner(code => {
   } else {
     openItem();
     $('#fBarcode').value = code;
-    toast('الباركود ده مش متسجل. اكتب اسم الصنف واحفظه.');
+    toast('الباركود ده جديد. بندور على اسمه...');
+    const n = await lookupProductName(code);
+    if (n && !$('#fName').value.trim()) $('#fName').value = n;
+    toast(n ? 'اتلقى اسم الصنف. راجعه واحفظ.' : 'الباركود ده مش متسجل. اكتب اسم الصنف واحفظه.', !!n);
   }
 }));
 
 // Purchase: pick the item the code belongs to; a new code is saved with the new item.
-$('#btnScanBuy').addEventListener('click', () => openScanner(code => {
+$('#btnScanBuy').addEventListener('click', () => openScanner(async code => {
   const it = items.find(i => i.barcode && keyCode(i.barcode) === code);
   if (it){
     pendingBarcode = null;
@@ -1580,8 +1609,14 @@ $('#btnScanBuy').addEventListener('click', () => openScanner(code => {
     $('#bQty').focus();
   } else {
     pendingBarcode = code;
+    toast('الباركود ده جديد. بندور على اسمه...');
+    const n = await lookupProductName(code);
+    if (n && !$('#bItem').value.trim()){
+      $('#bItem').value = n;
+      $('#bItem').dispatchEvent(new Event('input'));
+    }
     $('#bItem').focus();
-    toast('الباركود ده جديد. اكتب اسم الصنف واحفظ الفاتورة، والباركود هيتسجل معاه.');
+    toast(n ? 'اتلقى اسم الصنف. راجعه واحفظ الفاتورة، والباركود هيتسجل معاه.' : 'الباركود ده جديد. اكتب اسم الصنف واحفظ الفاتورة، والباركود هيتسجل معاه.', !!n);
   }
 }));
 
