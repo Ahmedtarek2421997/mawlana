@@ -379,7 +379,8 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     </div>
     <div id="salList" hidden>
       <h2>الرواتب</h2>
-      <p class="hint">مرتب اليوم = سعر الساعة × ساعات اليوم. والصافي = الإجمالي − السلف.</p>
+      <div class="field"><label for="salMonth">الشهر</label><input id="salMonth" type="month"></div>
+      <p class="hint">كل يوم سجّل الساعات اللي اشتغلها الموظف. الإجمالي = الساعات × سعر الساعة، والصافي = الإجمالي − السلف.</p>
       <button class="btn primary" id="btnNewStaff" type="button">موظف جديد</button>
       <div id="staffList"></div>
       <div class="dlg-actions"><button class="btn" type="button" data-close="dlgSalary">قفل وإغلاق</button></div>
@@ -387,11 +388,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <form id="formStaff" hidden>
       <h2 id="staffTitle">موظف جديد</h2>
       <div class="field"><label for="sName">اسم الموظف</label><input id="sName" required></div>
-      <div class="two">
-        <div class="field"><label for="sRate">سعر الساعة (جنيه)</label><input id="sRate" type="number" inputmode="decimal" min="0" step="any" required></div>
-        <div class="field"><label for="sHours">ساعات الشغل في اليوم</label><input id="sHours" type="number" inputmode="decimal" min="0" max="24" step="any" required></div>
-      </div>
-      <div class="field"><label for="sDays">عدد أيام الشغل (للحساب)</label><input id="sDays" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div class="field"><label for="sRate">سعر الساعة (جنيه)</label><input id="sRate" type="number" inputmode="decimal" min="0" step="any" required></div>
       <p class="hint" id="staffMsg"></p>
       <div class="dlg-actions"><button class="btn" type="button" id="btnStaffBack">رجوع</button><button class="btn primary" type="submit">حفظ</button></div>
     </form>
@@ -1716,11 +1713,15 @@ async function sha256(text){
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-function staffCalc(s){
-  const daily = (+s.rate || 0) * (+s.hours || 0);
-  const gross = daily * (+s.days || 0);
-  const advances = (s.advances || []).reduce((t, a) => t + (+a.amount || 0), 0);
-  return {daily, gross, advances, net: gross - advances};
+function staffCalc(s, month){
+  const inMonth = d => (d || '').startsWith(month);
+  const log = (s.log || []).filter(x => inMonth(x.date));
+  const hours = log.reduce((t, x) => t + (+x.hours || 0), 0);
+  const days = log.filter(x => +x.hours > 0).length;
+  const gross = hours * (+s.rate || 0);
+  const advs = (s.advances || []).filter(a => inMonth(a.date));
+  const advances = advs.reduce((t, a) => t + (+a.amount || 0), 0);
+  return {hours, days, gross, advances, advs, net: gross - advances, log};
 }
 function showSalView(v){
   $('#salLock').hidden = v !== 'lock';
@@ -1729,22 +1730,38 @@ function showSalView(v){
 }
 function renderStaff(){
   const box = $('#staffList');
+  const month = $('#salMonth').value || todayISO().slice(0, 7);
   if (!staff.length){ box.innerHTML = '<p class="hint">مفيش موظفين لسه. اضغط موظف جديد.</p>'; return; }
   box.innerHTML = staff.map(s => {
-    const c = staffCalc(s);
-    const advs = (s.advances || []).map((a, i) => `<li>${esc(a.date || '')} — ${fmt(+a.amount)} جنيه <button class="btn small" type="button" data-act="advdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`).join('');
+    const c = staffCalc(s, month);
+    const days = [...c.log].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const dayRows = days.map(x => {
+      const i = (s.log || []).indexOf(x);
+      return `<li>${esc(x.date)} — ${fmt(+x.hours || 0)} ساعة = ${fmt((+x.hours || 0) * (+s.rate || 0))} جنيه
+        <button class="btn small" type="button" data-act="logdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`;
+    }).join('');
+    const advRows = c.advs.map(a => {
+      const i = (s.advances || []).indexOf(a);
+      return `<li>${esc(a.date || '')} — ${fmt(+a.amount)} جنيه <button class="btn small" type="button" data-act="advdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`;
+    }).join('');
     return `<article class="card staff-card">
       <h3>${esc(s.name)}</h3>
       <div class="kv">
         <div><span>سعر الساعة</span><b>${fmt(+s.rate || 0)} جنيه</b></div>
-        <div><span>ساعات اليوم</span><b>${fmt(+s.hours || 0)}</b></div>
-        <div><span>مرتب اليوم</span><b>${fmt(c.daily)} جنيه</b></div>
-        <div><span>أيام الشغل</span><b>${fmt(+s.days || 0)}</b></div>
+        <div><span>إجمالي الساعات</span><b>${fmt(c.hours)}</b></div>
+        <div><span>أيام الشغل</span><b>${fmt(c.days)}</b></div>
         <div><span>الإجمالي</span><b>${fmt(c.gross)} جنيه</b></div>
         <div><span>السلف</span><b>${fmt(c.advances)} جنيه</b></div>
       </div>
       <p><strong>الصافي: <span class="${c.net >= 0 ? 'gain' : 'loss'}">${fmt(c.net)} جنيه</span></strong></p>
-      ${advs ? `<ul class="adv">${advs}</ul>` : ''}
+      <p class="lbl">سجّل ساعات يوم:</p>
+      <div class="row-actions">
+        <input type="date" value="${todayISO()}" data-logdate="${esc(s.id)}" style="max-width:160px">
+        <input type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="عدد الساعات" data-loghours="${esc(s.id)}" style="max-width:130px">
+        <button class="btn small primary" type="button" data-act="log" data-id="${esc(s.id)}">سجّل</button>
+      </div>
+      ${dayRows ? `<ul class="adv">${dayRows}</ul>` : '<p class="hint">مفيش ساعات مسجلة في الشهر ده.</p>'}
+      ${advRows ? `<p class="lbl">السلف:</p><ul class="adv">${advRows}</ul>` : ''}
       <div class="row-actions">
         <input type="number" inputmode="decimal" min="0" step="any" placeholder="مبلغ السلفة" data-adv="${esc(s.id)}" style="max-width:140px">
         <button class="btn small" type="button" data-act="adv" data-id="${esc(s.id)}">سجّل سلفة</button>
@@ -1756,6 +1773,7 @@ function renderStaff(){
 }
 function openSalary(){
   showSalView(salaryUnlocked ? 'list' : 'lock');
+  if (!$('#salMonth').value) $('#salMonth').value = todayISO().slice(0, 7);
   if (salaryUnlocked) renderStaff();
   else {
     const first = salaryLoaded && !salaryHash;
@@ -1794,10 +1812,11 @@ $('#formPass').addEventListener('submit', async e => {
   showSalView('list'); renderStaff();
 });
 
+$('#salMonth').addEventListener('change', renderStaff);
 $('#btnNewStaff').addEventListener('click', () => {
   editStaffId = null;
   $('#staffTitle').textContent = 'موظف جديد';
-  $('#sName').value = ''; $('#sRate').value = ''; $('#sHours').value = ''; $('#sDays').value = ''; $('#staffMsg').textContent = '';
+  $('#sName').value = ''; $('#sRate').value = ''; $('#staffMsg').textContent = '';
   showSalView('form');
 });
 $('#btnStaffBack').addEventListener('click', () => showSalView('list'));
@@ -1810,7 +1829,7 @@ $('#staffList').addEventListener('click', async e => {
   if (b.dataset.act === 'edit'){
     editStaffId = s.id;
     $('#staffTitle').textContent = 'تعديل الموظف';
-    $('#sName').value = s.name || ''; $('#sRate').value = s.rate ?? ''; $('#sHours').value = s.hours ?? ''; $('#sDays').value = s.days ?? ''; $('#staffMsg').textContent = '';
+    $('#sName').value = s.name || ''; $('#sRate').value = s.rate ?? ''; $('#staffMsg').textContent = '';
     showSalView('form');
     return;
   }
@@ -1822,6 +1841,19 @@ $('#staffList').addEventListener('click', async e => {
       const amount = numOrNull($(`[data-adv="${s.id}"]`).value);
       if (!(amount > 0)) toast('اكتب مبلغ السلفة.');
       else await db.collection(S).doc(s.id).update({advances: [...(s.advances || []), {date: todayISO(), amount}]});
+    } else if (b.dataset.act === 'log'){
+      const date = $(`[data-logdate="${s.id}"]`).value;
+      const hours = numOrNull($(`[data-loghours="${s.id}"]`).value);
+      if (!date) toast('اختار التاريخ.');
+      else if (hours === null || hours < 0 || hours > 24) toast('اكتب عدد الساعات بين 0 و 24.');
+      else {
+        // one line per day: writing the same day again replaces it
+        const log = (s.log || []).filter(x => x.date !== date).concat([{date, hours}]).sort((a, b) => a.date.localeCompare(b.date));
+        await db.collection(S).doc(s.id).update({log});
+      }
+    } else if (b.dataset.act === 'logdel'){
+      const log = (s.log || []).filter((_, i) => i !== +b.dataset.idx);
+      await db.collection(S).doc(s.id).update({log});
     } else if (b.dataset.act === 'advdel'){
       const list = (s.advances || []).filter((_, i) => i !== +b.dataset.idx);
       await db.collection(S).doc(s.id).update({advances: list});
@@ -1835,14 +1867,13 @@ $('#formStaff').addEventListener('submit', async e => {
   if (busy || !db) return;
   const msg = m => { $('#staffMsg').textContent = m; };
   const name = norm($('#sName').value);
-  const rate = numOrNull($('#sRate').value), hours = numOrNull($('#sHours').value), days = numOrNull($('#sDays').value) ?? 0;
+  const rate = numOrNull($('#sRate').value);
   if (!name) return msg('اكتب اسم الموظف.');
   if (rate === null || rate < 0) return msg('اكتب سعر الساعة.');
-  if (hours === null || hours < 0 || hours > 24) return msg('ساعات اليوم لازم تكون بين 0 و 24.');
   setBusy(true);
   try {
-    if (editStaffId) await db.collection(S).doc(editStaffId).update({name, rate, hours, days});
-    else await db.collection(S).doc(genId()).set({name, rate, hours, days, advances: []});
+    if (editStaffId) await db.collection(S).doc(editStaffId).update({name, rate});
+    else await db.collection(S).doc(genId()).set({name, rate, log: [], advances: []});
     showSalView('list');
   } catch (err) { msg(errText(err)); }
   setBusy(false);
@@ -2103,7 +2134,7 @@ $('#kpiBuys').addEventListener('click', openAllBuys);
     renderAll();
   }, err => toast(errText(err)));
   db.collection(S).onSnapshot(snap => {
-    staff = snap.docs.filter(d => d.exists).map(d => ({name: '', rate: 0, hours: 0, days: 0, advances: [], ...d.data(), id: d.id}));
+    staff = snap.docs.filter(d => d.exists).map(d => ({name: '', rate: 0, log: [], advances: [], ...d.data(), id: d.id}));
     if (!$('#dlgSalary').open || !$('#salList').hidden) renderStaff();
   }, err => toast(errText(err)));
   db.collection('settings').onSnapshot(snap => {
