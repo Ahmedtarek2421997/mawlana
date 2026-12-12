@@ -1717,7 +1717,7 @@ function staffCalc(s, month){
   const inMonth = d => (d || '').startsWith(month);
   const log = (s.log || []).filter(x => inMonth(x.date));
   const hours = log.reduce((t, x) => t + (+x.hours || 0), 0);
-  const days = log.filter(x => +x.hours > 0).length;
+  const days = new Set(log.filter(x => +x.hours > 0).map(x => x.date)).size; // distinct days, not lines
   const gross = hours * (+s.rate || 0);
   const advs = (s.advances || []).filter(a => inMonth(a.date));
   const advances = advs.reduce((t, a) => t + (+a.amount || 0), 0);
@@ -1735,11 +1735,22 @@ function renderStaff(){
   box.innerHTML = staff.map(s => {
     const c = staffCalc(s, month);
     const days = [...c.log].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const dayRows = days.map(x => {
-      const i = (s.log || []).indexOf(x);
-      const h = +x.hours || 0;
-      return `<li>${esc(x.date)} — ${h < 0 ? 'خصم ' + fmt(-h) : fmt(h)} ساعة = <span class="${h < 0 ? 'loss' : ''}">${fmt(h * (+s.rate || 0))} جنيه</span>
+    // group the lines by date; a day with more than one line shows its total first
+    const byDate = {};
+    days.forEach(x => (byDate[x.date] = byDate[x.date] || []).push(x));
+    const dayRows = Object.keys(byDate).sort().reverse().map(d => {
+      const list = byDate[d];
+      const tot = list.reduce((t, x) => t + (+x.hours || 0), 0);
+      const head = list.length > 1
+        ? `<li class="daytotal"><b>${esc(d)} — إجمالي اليوم: ${fmt(tot)} ساعة = <span class="${tot < 0 ? 'loss' : 'gain'}">${fmt(tot * (+s.rate || 0))} جنيه</span></b></li>`
+        : '';
+      const lines = list.map(x => {
+        const i = (s.log || []).indexOf(x);
+        const h = +x.hours || 0;
+        return `<li>${esc(x.date)} — ${h < 0 ? 'خصم ' + fmt(-h) : fmt(h)} ساعة = <span class="${h < 0 ? 'loss' : ''}">${fmt(h * (+s.rate || 0))} جنيه</span>
         <button class="btn small" type="button" data-act="logdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`;
+      }).join('');
+      return head + lines;
     }).join('');
     const advRows = c.advs.map(a => {
       const i = (s.advances || []).indexOf(a);
@@ -1848,8 +1859,8 @@ $('#staffList').addEventListener('click', async e => {
       if (!date) toast('اختار التاريخ.');
       else if (hours === null || hours > 24) toast('عدد الساعات في اليوم 24 كحد أقصى. السلفة اكتبها بالسالب.');
       else {
-        // one line per day: writing the same day again replaces it
-        const log = (s.log || []).filter(x => x.date !== date).concat([{date, hours}]).sort((a, b) => a.date.localeCompare(b.date));
+        // every entry is its own line, so one day can have several (a deduction goes in as a negative line)
+        const log = [...(s.log || []), {date, hours}].sort((a, b) => a.date.localeCompare(b.date));
         await db.collection(S).doc(s.id).update({log});
       }
     } else if (b.dataset.act === 'logdel'){
