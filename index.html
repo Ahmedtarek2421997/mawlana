@@ -123,6 +123,14 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
 .sum-main{font-size:16px; margin-bottom:6px}
 .calc{height:44px; display:flex; align-items:center; padding:0 12px; border:1px dashed var(--line); border-radius:10px; font-weight:700; font-size:16px}
 .lbl{font-size:14px; color:var(--ink)}
+.staff-card{margin:10px 0}
+.staff-card .adv{margin:6px 0 0; padding-right:18px; font-size:14px}
+.ptable{width:100%; border-collapse:collapse; margin:8px 0}
+.ptable th{font-size:13px; color:var(--muted); font-weight:600; text-align:right; padding:6px 4px; border-bottom:2px solid var(--line)}
+.ptable td{padding:10px 4px; border-bottom:1px solid var(--line); font-size:16px; text-align:right}
+.ptable td strong{font-size:18px; font-weight:800}
+.ptable td.gain strong{color:var(--gain)}
+.ptable td.loss strong{color:var(--loss)}
 .sum-note{color:var(--muted); font-size:13px; margin-top:6px}
 .msg{color:var(--loss); font-size:14px; min-height:20px; margin:4px 0 0}
 .hint{color:var(--muted); font-size:12px; margin:0}
@@ -154,6 +162,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <div class="actions">
       <button class="btn accent" id="btnNewBuy" type="button">فاتورة شراء</button>
       <button class="btn primary" id="btnNewItem" type="button">صنف جديد</button>
+      <button class="btn" id="btnSalary" type="button">الرواتب</button>
     </div>
   </header>
 
@@ -290,14 +299,23 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
         <input id="bInv" type="text">
       </div>
     </div>
-    <div class="two">
+    <div class="field">
+      <span class="lbl">بتشتري بإيه؟ (اختار من الأزرار)</span>
+      <div class="chips" id="unitChips"></div>
+      <select id="bUnit" hidden></select>
+    </div>
+    <div class="field">
+      <label for="bQty" id="bQtyLbl">كام تشتري؟</label>
+      <input id="bQty" type="number" inputmode="decimal" min="0" step="any" required>
+    </div>
+    <div class="two" id="boxRow" hidden>
       <div class="field">
-        <label for="bQty" id="bQtyLbl">كام تشتري؟</label>
-        <input id="bQty" type="number" inputmode="decimal" min="0" step="any" required>
+        <label for="bBox">كل كرتونة فيها كام علبة؟ (لو فيها علب)</label>
+        <input id="bBox" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 4">
       </div>
       <div class="field">
-        <label for="bUnit">بتشتري بوحدة إيه؟</label>
-        <select id="bUnit"></select>
+        <label for="bBoxPcs">كل علبة فيها كام قطعة؟</label>
+        <input id="bBoxPcs" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 12">
       </div>
     </div>
     <div class="field" id="packRow" hidden>
@@ -344,6 +362,39 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       </div>
     </div>
     <div class="dlg-actions"><button class="btn" type="button" data-close="dlgScan">إلغاء</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgSalary">
+  <div class="dlg">
+    <div id="salLock">
+      <h2 id="passTitle">الرواتب</h2>
+      <p class="hint" id="passHint">اكتب الباسورد عشان تفتح الرواتب.</p>
+      <form id="formPass">
+        <div class="field"><label for="passIn">الباسورد</label><input id="passIn" type="password" autocomplete="new-password" required></div>
+        <div class="field" id="passRepRow" hidden><label for="passIn2">اكتبه تاني للتأكيد</label><input id="passIn2" type="password" autocomplete="new-password"></div>
+        <p class="hint" id="passMsg"></p>
+        <div class="dlg-actions"><button class="btn" type="button" data-close="dlgSalary">إلغاء</button><button class="btn primary" type="submit">فتح</button></div>
+      </form>
+    </div>
+    <div id="salList" hidden>
+      <h2>الرواتب</h2>
+      <p class="hint">مرتب اليوم = سعر الساعة × ساعات اليوم. والصافي = الإجمالي − السلف.</p>
+      <button class="btn primary" id="btnNewStaff" type="button">موظف جديد</button>
+      <div id="staffList"></div>
+      <div class="dlg-actions"><button class="btn" type="button" data-close="dlgSalary">قفل وإغلاق</button></div>
+    </div>
+    <form id="formStaff" hidden>
+      <h2 id="staffTitle">موظف جديد</h2>
+      <div class="field"><label for="sName">اسم الموظف</label><input id="sName" required></div>
+      <div class="two">
+        <div class="field"><label for="sRate">سعر الساعة (جنيه)</label><input id="sRate" type="number" inputmode="decimal" min="0" step="any" required></div>
+        <div class="field"><label for="sHours">ساعات الشغل في اليوم</label><input id="sHours" type="number" inputmode="decimal" min="0" max="24" step="any" required></div>
+      </div>
+      <div class="field"><label for="sDays">عدد أيام الشغل (للحساب)</label><input id="sDays" type="number" inputmode="decimal" min="0" step="any"></div>
+      <p class="hint" id="staffMsg"></p>
+      <div class="dlg-actions"><button class="btn" type="button" id="btnStaffBack">رجوع</button><button class="btn primary" type="submit">حفظ</button></div>
+    </form>
   </div>
 </dialog>
 
@@ -949,14 +1000,32 @@ function refreshUnitChoices(it, preferred){
   sel.innerHTML = choices.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
   sel.value = (preferred && choices.includes(preferred)) ? preferred : (it ? it.unit : 'قطعة');
   sel.disabled = choices.length === 1 && !!it;
+  // The same choices as big tap buttons, so nothing has to be typed or opened to pick a unit.
+  $('#unitChips').innerHTML = choices.map(u => `<button type="button" class="chip${u === sel.value ? ' on' : ''}" data-u="${esc(u)}">${esc(u)}</button>`).join('');
 }
+$('#unitChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-u]');
+  if (!b) return;
+  $('#bUnit').value = b.dataset.u;
+  $('#bUnit').dispatchEvent(new Event('change'));
+  refreshUnitChoices(findItemByText($('#bItem').value), b.dataset.u);
+});
 
 function updatePackRow(){
   const it = findItemByText($('#bItem').value);
   const unit = $('#bUnit').value || (it ? it.unit : 'قطعة');
   const need = packNeeded(it, unit);
   $('#packRow').hidden = !need;
-  if (need) $('#bPackLbl').textContent = `ال${unit} الواحدة فيها كام ${baseUnit(it, unit)}؟`;
+  $('#boxRow').hidden = !(need && unit === 'كرتونة');
+  if (need) $('#bPackLbl').textContent = `كل ${unit} فيها كام ${baseUnit(it, unit)}؟`;
+  // Carton with boxes: pieces per carton = boxes x pieces per box (calculated, not typed).
+  const nb = numOrNull($('#bBox').value), np = numOrNull($('#bBoxPcs').value);
+  const boxed = unit === 'كرتونة' && nb > 0 && np > 0;
+  if (boxed){
+    $('#bPack').value = +(nb * np).toFixed(4);
+    $('#bPackLbl').textContent = `الكرتونة فيها ${fmt(nb)} علبة × ${fmt(np)} قطعة = (محسوب)`;
+  }
+  $('#bPack').readOnly = boxed;
 }
 function updateBuySummary(){
   const it = findItemByText($('#bItem').value);
@@ -991,20 +1060,25 @@ function updateBuySummary(){
     ? `الربح لكل ${esc(base)}: <strong class="${sellTyped - bBuy >= 0 ? 'gain' : 'loss'}">${fmt(sellTyped - bBuy)} جنيه</strong>`
     : '';
 
+  const nb = $('#bBox').value && numOrNull($('#bBox').value) > 0 && unit === 'كرتونة' ? numOrNull($('#bBox').value) : null;
+  const np = nb ? numOrNull($('#bBoxPcs').value) : null;
+  const boxed = !!(nb && np);
   let html = '';
-  if (!same) html += `<div class="sum-main">الفاتورة دي: ${fmt(q)} ${esc(unit)} = <strong>${fmt(q * k)} ${esc(base)}</strong></div>`;
-  html += `<div>سعر ${esc(unit)} (شراء): <strong>${fmt(eBuy)} جنيه</strong></div>`;
-  if (!same) html += `<div>سعر ${esc(base)} (شراء): <strong>${fmt(bBuy)} جنيه</strong></div>`;
-  if (sellBase != null && f){
-    const eSell = sellBase * k, eP = eSell - eBuy;
-    html += `<div class="sum-profit">سعر بيع ${esc(unit)}: ${fmt(eSell)} جنيه · الربح: <strong class="${eP >= 0 ? 'gain' : 'loss'}">${fmt(eP)} جنيه</strong></div>`;
-    if (!same){
-      const bP = sellBase - bBuy;
-      html += `<div class="sum-profit">سعر بيع ${esc(base)}: ${fmt(sellBase)} جنيه · الربح: <strong class="${bP >= 0 ? 'gain' : 'loss'}">${fmt(bP)} جنيه</strong></div>`;
-    }
-  } else if (it && f){
-    html += `<div class="sum-note">ضيف سعر البيع للصنف عشان تشوف الربح.</div>`;
+  if (boxed) html += `<div class="sum-main">الفاتورة دي: ${fmt(q)} ${esc(unit)} = ${fmt(q * nb)} علبة = <strong>${fmt(q * k)} ${esc(base)}</strong></div>`;
+  else if (!same) html += `<div class="sum-main">الفاتورة دي: ${fmt(q)} ${esc(unit)} = <strong>${fmt(q * k)} ${esc(base)}</strong></div>`;
+  // One row per level: what you pay and what you sell for, with the profit in bold.
+  const rows = [];
+  if (!same) rows.push({name: unit, buy: eBuy, sell: (sellBase != null && f) ? sellBase * k : null});
+  if (boxed) rows.push({name: 'علبة', buy: eBuy / nb, sell: sellBase != null ? sellBase * np : null});
+  rows.push({name: base, buy: bBuy, sell: sellBase});
+  html += '<table class="ptable"><thead><tr><th>الوحدة</th><th>شراء</th><th>بيع</th><th>الربح</th></tr></thead><tbody>';
+  for (const r of rows){
+    const pr = r.sell != null ? r.sell - r.buy : null;
+    const cls = pr === null ? '' : pr >= 0 ? 'gain' : 'loss';
+    html += `<tr><td>${esc(r.name)}</td><td><strong>${fmt(r.buy)}</strong></td><td>${r.sell != null ? `<strong>${fmt(r.sell)}</strong>` : '—'}</td><td class="${cls}"><strong>${pr === null ? '—' : fmt(pr)}</strong></td></tr>`;
   }
+  html += '</tbody></table>';
+  if (!(sellBase != null && f) && it && f) html += `<div class="sum-note">ضيف سعر البيع عشان تشوف الربح.</div>`;
   if (it && f && it.buy != null){
     const last = it.buy, diff = bBuy - last;
     const pct = last ? Math.abs(diff) / last * 100 : 0;
@@ -1029,6 +1103,8 @@ function openBuy(itemId, bid){
   $('#bQty').value = b ? enteredQty(b) : '';
   $('#bTotal').value = b ? +totalOf(b).toFixed(2) : '';
   $('#bSell').value = (it && it.sell != null) ? it.sell : '';
+  $('#bBox').value = '';
+  $('#bBoxPcs').value = (!b && it && it.packs && it.packs['علبة']) || '';
   const bu = b ? (b.entered?.unit || (it && it.unit)) : null;
   $('#bPack').value = (b && it && packNeeded(it, bu) && enteredQty(b)) ? +(b.qty / enteredQty(b)).toFixed(4) : '';
   refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
@@ -1052,8 +1128,11 @@ $('#bUnit').addEventListener('change', () => {
   const it = findItemByText($('#bItem').value);
   const u = $('#bUnit').value;
   $('#bPack').value = (it && it.packs && it.packs[u]) || '';
+  $('#bBox').value = '';
+  $('#bBoxPcs').value = (it && it.packs && it.packs['علبة']) || '';
   updateBuySummary();
 });
+['#bBox', '#bBoxPcs'].forEach(sel => $(sel).addEventListener('input', updateBuySummary));
 $('#bPack').addEventListener('input', updateBuySummary);
 
 $('#formBuy').addEventListener('submit', async e => {
@@ -1079,6 +1158,7 @@ $('#formBuy').addEventListener('submit', async e => {
     return msg('الوحدة دي مش مناسبة للصنف ده. اختار الوحدة الأصلية للصنف.');
   }
   const packCount = packNeeded(it, unit) ? f : null;
+  const boxPcs = (unit === 'كرتونة' && numOrNull($('#bBox').value) > 0 && numOrNull($('#bBoxPcs').value) > 0) ? numOrNull($('#bBoxPcs').value) : null;
   if (it && inv && buys.some(x => x.id !== editBuyId && x.itemId === it.id && String(x.inv || '') === inv && x.date === date))
     return msg('الفاتورة دي مسجلة قبل كده لنفس الصنف وبنفس التاريخ. غيّر رقمها أو التاريخ.');
 
@@ -1087,7 +1167,7 @@ $('#formBuy').addEventListener('submit', async e => {
     let createdNew = false;
     if (!it){
       const rec = {name: text, unit: baseUnit(null, unit), sell: null, buy: null, last: '', ts: Date.now(), barcode: pendingBarcode || null,
-        packs: packCount ? {[unit]: packCount} : {}};
+        packs: packCount ? {[unit]: packCount, ...(boxPcs ? {'علبة': boxPcs} : {})} : {}};
       const id = genId();
       await db.collection(I).doc(id).set(rec);
       it = {id, ...rec};
@@ -1114,8 +1194,8 @@ $('#formBuy').addEventListener('submit', async e => {
       list = [...buys, {...rec, id}];
     }
     for (const id of affected) await refreshItemPrice(id, list);
-    if (packCount && (it.packs || {})[unit] !== packCount)
-      await db.collection(I).doc(it.id).update({packs: {...(it.packs || {}), [unit]: packCount}});
+    if (packCount && ((it.packs || {})[unit] !== packCount || (boxPcs && (it.packs || {})['علبة'] !== boxPcs)))
+      await db.collection(I).doc(it.id).update({packs: {...(it.packs || {}), [unit]: packCount, ...(boxPcs ? {'علبة': boxPcs} : {})}});
     if (sellTyped !== null && sellTyped !== (it.sell ?? null))
       await db.collection(I).doc(it.id).update({sell: sellTyped, sellHist: addSellHist(it, sellTyped, todayISO())});
 
@@ -1626,6 +1706,148 @@ $('#btnScanBuy').addEventListener('click', () => openScanner(async code => {
   }
 }));
 
+
+// ---------- salaries: hidden behind a password only the owner sets ----------
+// It is a screen lock: the data is still in the same database, so it is not a security vault.
+const S = 'staff';
+let staff = [], salaryHash = null, salaryLoaded = false, salaryUnlocked = false, editStaffId = null;
+
+async function sha256(text){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function staffCalc(s){
+  const daily = (+s.rate || 0) * (+s.hours || 0);
+  const gross = daily * (+s.days || 0);
+  const advances = (s.advances || []).reduce((t, a) => t + (+a.amount || 0), 0);
+  return {daily, gross, advances, net: gross - advances};
+}
+function showSalView(v){
+  $('#salLock').hidden = v !== 'lock';
+  $('#salList').hidden = v !== 'list';
+  $('#formStaff').hidden = v !== 'form';
+}
+function renderStaff(){
+  const box = $('#staffList');
+  if (!staff.length){ box.innerHTML = '<p class="hint">مفيش موظفين لسه. اضغط موظف جديد.</p>'; return; }
+  box.innerHTML = staff.map(s => {
+    const c = staffCalc(s);
+    const advs = (s.advances || []).map((a, i) => `<li>${esc(a.date || '')} — ${fmt(+a.amount)} جنيه <button class="btn small" type="button" data-act="advdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`).join('');
+    return `<article class="card staff-card">
+      <h3>${esc(s.name)}</h3>
+      <div class="kv">
+        <div><span>سعر الساعة</span><b>${fmt(+s.rate || 0)} جنيه</b></div>
+        <div><span>ساعات اليوم</span><b>${fmt(+s.hours || 0)}</b></div>
+        <div><span>مرتب اليوم</span><b>${fmt(c.daily)} جنيه</b></div>
+        <div><span>أيام الشغل</span><b>${fmt(+s.days || 0)}</b></div>
+        <div><span>الإجمالي</span><b>${fmt(c.gross)} جنيه</b></div>
+        <div><span>السلف</span><b>${fmt(c.advances)} جنيه</b></div>
+      </div>
+      <p><strong>الصافي: <span class="${c.net >= 0 ? 'gain' : 'loss'}">${fmt(c.net)} جنيه</span></strong></p>
+      ${advs ? `<ul class="adv">${advs}</ul>` : ''}
+      <div class="row-actions">
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="مبلغ السلفة" data-adv="${esc(s.id)}" style="max-width:140px">
+        <button class="btn small" type="button" data-act="adv" data-id="${esc(s.id)}">سجّل سلفة</button>
+        <button class="btn small" type="button" data-act="edit" data-id="${esc(s.id)}">تعديل</button>
+        <button class="btn small danger" type="button" data-act="del" data-id="${esc(s.id)}">حذف</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+function openSalary(){
+  showSalView(salaryUnlocked ? 'list' : 'lock');
+  if (salaryUnlocked) renderStaff();
+  else {
+    const first = salaryLoaded && !salaryHash;
+    $('#passTitle').textContent = first ? 'اختار باسورد للرواتب' : 'الرواتب';
+    $('#passHint').textContent = first ? 'الباسورد ده هيفتح الرواتب بعد كده. اكتبه مرتين وخليه عندك.' : 'اكتب الباسورد عشان تفتح الرواتب.';
+    $('#passRepRow').hidden = !first;
+    $('#passIn').value = ''; $('#passIn2').value = ''; $('#passMsg').textContent = '';
+  }
+  openDlg('dlgSalary');
+}
+$('#btnSalary').addEventListener('click', openSalary);
+$('#dlgSalary').addEventListener('close', () => { salaryUnlocked = false; showSalView('lock'); });
+
+$('#formPass').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy || !db) return;
+  const msg = m => { $('#passMsg').textContent = m; };
+  const p1 = $('#passIn').value;
+  if (!salaryLoaded) return msg('استنى لحظة، بنحمّل البيانات.');
+  if (!salaryHash){
+    if (p1.length < 4) return msg('الباسورد لازم يكون 4 حروف أو أكتر.');
+    if (p1 !== $('#passIn2').value) return msg('الباسورد الاتنين مش متطابقين.');
+    setBusy(true);
+    try {
+      const h = await sha256(p1);
+      await db.collection('settings').doc('salary').set({hash: h});
+      salaryHash = h;
+      salaryUnlocked = true;
+      showSalView('list'); renderStaff();
+    } catch (err) { msg(errText(err)); }
+    setBusy(false);
+    return;
+  }
+  if (await sha256(p1) !== salaryHash) return msg('الباسورد غلط.');
+  salaryUnlocked = true;
+  showSalView('list'); renderStaff();
+});
+
+$('#btnNewStaff').addEventListener('click', () => {
+  editStaffId = null;
+  $('#staffTitle').textContent = 'موظف جديد';
+  $('#sName').value = ''; $('#sRate').value = ''; $('#sHours').value = ''; $('#sDays').value = ''; $('#staffMsg').textContent = '';
+  showSalView('form');
+});
+$('#btnStaffBack').addEventListener('click', () => showSalView('list'));
+
+$('#staffList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || busy || !db) return;
+  const s = staff.find(x => x.id === b.dataset.id);
+  if (!s) return;
+  if (b.dataset.act === 'edit'){
+    editStaffId = s.id;
+    $('#staffTitle').textContent = 'تعديل الموظف';
+    $('#sName').value = s.name || ''; $('#sRate').value = s.rate ?? ''; $('#sHours').value = s.hours ?? ''; $('#sDays').value = s.days ?? ''; $('#staffMsg').textContent = '';
+    showSalView('form');
+    return;
+  }
+  setBusy(true);
+  try {
+    if (b.dataset.act === 'del'){
+      if (confirm(`تمسح ${s.name} وكل سلفه؟`)) await db.collection(S).doc(s.id).delete();
+    } else if (b.dataset.act === 'adv'){
+      const amount = numOrNull($(`[data-adv="${s.id}"]`).value);
+      if (!(amount > 0)) toast('اكتب مبلغ السلفة.');
+      else await db.collection(S).doc(s.id).update({advances: [...(s.advances || []), {date: todayISO(), amount}]});
+    } else if (b.dataset.act === 'advdel'){
+      const list = (s.advances || []).filter((_, i) => i !== +b.dataset.idx);
+      await db.collection(S).doc(s.id).update({advances: list});
+    }
+  } catch (err) { toast(errText(err)); }
+  setBusy(false);
+});
+
+$('#formStaff').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy || !db) return;
+  const msg = m => { $('#staffMsg').textContent = m; };
+  const name = norm($('#sName').value);
+  const rate = numOrNull($('#sRate').value), hours = numOrNull($('#sHours').value), days = numOrNull($('#sDays').value) ?? 0;
+  if (!name) return msg('اكتب اسم الموظف.');
+  if (rate === null || rate < 0) return msg('اكتب سعر الساعة.');
+  if (hours === null || hours < 0 || hours > 24) return msg('ساعات اليوم لازم تكون بين 0 و 24.');
+  setBusy(true);
+  try {
+    if (editStaffId) await db.collection(S).doc(editStaffId).update({name, rate, hours, days});
+    else await db.collection(S).doc(genId()).set({name, rate, hours, days, advances: []});
+    showSalView('list');
+  } catch (err) { msg(errText(err)); }
+  setBusy(false);
+});
+
 // ---------- backup: one JSON file with every item and invoice ----------
 function buildBackup(){
   return {
@@ -1633,7 +1855,8 @@ function buildBackup(){
     version: 1,
     date: new Date().toISOString(),
     items: items.map(i => ({...i})),
-    buys: buys.map(b => ({...b}))
+    buys: buys.map(b => ({...b})),
+    staff: staff.map(x => ({...x}))
   };
 }
 
@@ -1673,6 +1896,11 @@ async function restoreBackup(file){
       if (!b || !b.id) continue;
       const {id, ...data} = b;
       await db.collection(B).doc(String(id)).set(data);
+    }
+    for (const x of (Array.isArray(bk.staff) ? bk.staff : [])){
+      if (!x || !x.id) continue;
+      const {id, ...data} = x;
+      await db.collection(S).doc(String(id)).set(data);
     }
     toast(`اترجعت ${bk.items.length} صنف و${bk.buys.length} فاتورة.`, true);
   } catch (err) {
@@ -1873,6 +2101,15 @@ $('#kpiBuys').addEventListener('click', openAllBuys);
   db.collection(B).onSnapshot(snap => {
     buys = snap.docs.filter(d => d.exists).map(d => ({...d.data(), id: d.id}));
     renderAll();
+  }, err => toast(errText(err)));
+  db.collection(S).onSnapshot(snap => {
+    staff = snap.docs.filter(d => d.exists).map(d => ({name: '', rate: 0, hours: 0, days: 0, advances: [], ...d.data(), id: d.id}));
+    if (!$('#dlgSalary').open || !$('#salList').hidden) renderStaff();
+  }, err => toast(errText(err)));
+  db.collection('settings').onSnapshot(snap => {
+    const d = snap.docs.find(x => x.id === 'salary' && x.exists);
+    salaryHash = d ? (d.data().hash || null) : null;
+    salaryLoaded = true;
   }, err => toast(errText(err)));
   renderAll();
   window.addEventListener('offline', () => toast('أنت أوفلاين. التسجيل هيتحفظ على الموبايل وهيتبعت أول ما النت يرجع.'));
