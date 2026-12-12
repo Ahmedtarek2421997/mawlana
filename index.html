@@ -1737,7 +1737,8 @@ function renderStaff(){
     const days = [...c.log].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const dayRows = days.map(x => {
       const i = (s.log || []).indexOf(x);
-      return `<li>${esc(x.date)} — ${fmt(+x.hours || 0)} ساعة = ${fmt((+x.hours || 0) * (+s.rate || 0))} جنيه
+      const h = +x.hours || 0;
+      return `<li>${esc(x.date)} — ${h < 0 ? 'خصم ' + fmt(-h) : fmt(h)} ساعة = <span class="${h < 0 ? 'loss' : ''}">${fmt(h * (+s.rate || 0))} جنيه</span>
         <button class="btn small" type="button" data-act="logdel" data-id="${esc(s.id)}" data-idx="${i}">مسح</button></li>`;
     }).join('');
     const advRows = c.advs.map(a => {
@@ -1757,7 +1758,7 @@ function renderStaff(){
       <p class="lbl">سجّل ساعات يوم:</p>
       <div class="row-actions">
         <input type="date" value="${todayISO()}" data-logdate="${esc(s.id)}" style="max-width:160px">
-        <input type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="عدد الساعات" data-loghours="${esc(s.id)}" style="max-width:130px">
+        <input type="number" inputmode="decimal" step="any" placeholder="الساعات (بالسالب للسلفة)" data-loghours="${esc(s.id)}" style="max-width:190px">
         <button class="btn small primary" type="button" data-act="log" data-id="${esc(s.id)}">سجّل</button>
       </div>
       ${dayRows ? `<ul class="adv">${dayRows}</ul>` : '<p class="hint">مفيش ساعات مسجلة في الشهر ده.</p>'}
@@ -1845,7 +1846,7 @@ $('#staffList').addEventListener('click', async e => {
       const date = $(`[data-logdate="${s.id}"]`).value;
       const hours = numOrNull($(`[data-loghours="${s.id}"]`).value);
       if (!date) toast('اختار التاريخ.');
-      else if (hours === null || hours < 0 || hours > 24) toast('اكتب عدد الساعات بين 0 و 24.');
+      else if (hours === null || hours > 24) toast('عدد الساعات في اليوم 24 كحد أقصى. السلفة اكتبها بالسالب.');
       else {
         // one line per day: writing the same day again replaces it
         const log = (s.log || []).filter(x => x.date !== date).concat([{date, hours}]).sort((a, b) => a.date.localeCompare(b.date));
