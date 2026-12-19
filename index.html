@@ -300,13 +300,18 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       </div>
     </div>
     <div class="field">
-      <span class="lbl">بتشتري بإيه؟ (اختار من الأزرار)</span>
+      <span class="lbl">اشتريته بإيه؟</span>
       <div class="chips" id="unitChips"></div>
       <select id="bUnit" hidden></select>
     </div>
     <div class="field">
       <label for="bQty" id="bQtyLbl">كام تشتري؟</label>
       <input id="bQty" type="number" inputmode="decimal" min="0" step="any" required>
+    </div>
+    <div class="field" id="packRow" hidden>
+      <label for="bPack" id="bPackLbl">كام قطعة في الوحدة دي؟</label>
+      <input id="bPack" type="number" inputmode="decimal" min="0" step="any">
+      <p class="hint" id="bPackHint"></p>
     </div>
     <div class="two" id="boxRow" hidden>
       <div class="field">
@@ -318,24 +323,19 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
         <input id="bBoxPcs" type="number" inputmode="decimal" min="0" step="any" placeholder="مثال: 12">
       </div>
     </div>
-    <div class="field" id="packRow" hidden>
-      <label for="bPack" id="bPackLbl">كام قطعة في الوحدة دي؟</label>
-      <input id="bPack" type="number" inputmode="decimal" min="0" step="any">
-    </div>
     <div class="field">
-      <label for="bTotal">المبلغ اللي دفعته في الفاتورة كلها</label>
+      <label for="bTotal">إجمالي الفاتورة</label>
       <input id="bTotal" type="number" inputmode="decimal" min="0" step="any" required>
     </div>
-    <div class="two">
-      <div class="field">
-        <span class="lbl" id="bBuyLbl">سعر شراء الوحدة (محسوب)</span>
-        <div class="calc" id="bBuyBox">—</div>
-      </div>
-      <div class="field">
-        <label for="bSell" id="bSellLbl">اكتب سعر البيع للوحدة</label>
-        <input id="bSell" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري">
-      </div>
+    <div class="field">
+      <span class="lbl" id="bBuyLbl">سعر القطعة</span>
+      <div class="calc" id="bBuyBox">—</div>
     </div>
+    <details class="field">
+      <summary class="lbl" style="cursor:pointer">سعر البيع (اختياري)</summary>
+      <label for="bSell" id="bSellLbl" hidden>سعر البيع</label>
+      <input id="bSell" type="number" inputmode="decimal" min="0" step="any" placeholder="اختياري">
+    </details>
     <p class="hint" id="bProfitLine"></p>
     <div class="sum" id="buySum"></div>
     <div class="msg" id="buyMsg" role="alert"></div>
@@ -649,20 +649,22 @@ function unitChoices(it){
   return [it.unit, ...UNITS.filter(u => u !== it.unit && !WEIGHT[u])];
 }
 // A package unit (كرتونة, علبة...) needs to know how many of the item's unit it holds.
-const PACK_UNITS = ['علبة', 'كرتونة', 'شيكارة', 'زجاجة'];
+// Containers hold pieces (كرتونة فيها علب/قطع). A bottle, a litre or a piece is a single unit, so it never asks how many inside.
+const CONTAINER_UNITS = ['علبة', 'كرتونة', 'شيكارة'];
 function baseUnit(it, pu){
   if (it) return it.unit;
-  return PACK_UNITS.includes(pu) ? 'قطعة' : pu;
+  return CONTAINER_UNITS.includes(pu) ? 'قطعة' : pu;
 }
 function packNeeded(it, pu){
   const base = baseUnit(it, pu);
-  return pu !== base && !(WEIGHT[pu] && WEIGHT[base]);
+  return CONTAINER_UNITS.includes(pu) && pu !== base;
 }
 // How many of the item's unit one purchase unit is worth (null = can't tell yet).
 function factorFor(it, pu, pack){
   const base = baseUnit(it, pu);
   if (pu === base) return 1;
   if (WEIGHT[pu] && WEIGHT[base]) return WEIGHT[pu] / WEIGHT[base];
+  if (!CONTAINER_UNITS.includes(pu)) return 1; // bottle, litre, piece: one of them is one unit of the item
   return pack > 0 ? pack : null;
 }
 function normUnit(u){
@@ -1015,6 +1017,8 @@ function updatePackRow(){
   $('#packRow').hidden = !need;
   $('#boxRow').hidden = !(need && unit === 'كرتونة');
   if (need) $('#bPackLbl').textContent = `كل ${unit} فيها كام ${baseUnit(it, unit)}؟`;
+  const remembered = it && it.packs && it.packs[unit];
+  $('#bPackHint').textContent = (need && remembered) ? 'محفوظ من آخر شراء لنفس الصنف' : '';
   // Carton with boxes: pieces per carton = boxes x pieces per box (calculated, not typed).
   const nb = numOrNull($('#bBox').value), np = numOrNull($('#bBoxPcs').value);
   const boxed = unit === 'كرتونة' && nb > 0 && np > 0;
@@ -1105,16 +1109,28 @@ function openBuy(itemId, bid){
   const bu = b ? (b.entered?.unit || (it && it.unit)) : null;
   $('#bPack').value = (b && it && packNeeded(it, bu) && enteredQty(b)) ? +(b.qty / enteredQty(b)).toFixed(4) : '';
   refreshUnitChoices(it, b ? (b.entered?.unit || (it && it.unit)) : null);
+  packItemKey = it ? it.id : null;
   updateBuySummary();
   $('#buyMsg').textContent = '';
   openDlg('dlgBuy');
   $('#bItem').focus();
 }
 
+// Each item remembers its own carton/box sizes (it.packs). When the item changes, load that item's sizes
+// instead of keeping the numbers typed for the previous item.
+let packItemKey = undefined;
+function loadPackFields(it){
+  const u = $('#bUnit').value;
+  $('#bPack').value = (it && it.packs && it.packs[u]) || '';
+  $('#bBox').value = '';
+  $('#bBoxPcs').value = (it && it.packs && it.packs['علبة']) || '';
+  packItemKey = it ? it.id : null;
+}
 $('#bItem').addEventListener('input', () => {
   const it = findItemByText($('#bItem').value);
   if (it && document.activeElement !== $('#bSell')) $('#bSell').value = it.sell ?? '';
   refreshUnitChoices(it, $('#bUnit').value);
+  if ((it ? it.id : null) !== packItemKey) loadPackFields(it);
   updateBuySummary();
 });
 // Prices per unit are calculated from the total and the quantity; nothing to type twice.
