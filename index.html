@@ -175,6 +175,11 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   html, body{height:auto; overflow:visible; background:#fff}
   @page{size:A4; margin:12mm}
 }
+.more{position:relative}
+.more summary{list-style:none; cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more-menu{position:absolute; left:0; top:calc(100% + 6px); display:flex; flex-direction:column; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; z-index:20; min-width:150px; box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.more-menu .btn{width:100%}
 </style>
 </head>
 <body>
@@ -187,9 +192,14 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <div class="actions">
       <button class="btn accent" id="btnNewBuy" type="button">فاتورة شراء</button>
       <button class="btn primary" id="btnNewItem" type="button">صنف جديد</button>
-      <button class="btn" id="btnQuote" type="button">عرض سعر</button>
-      <button class="btn" id="btnAcc" type="button">الحسابات</button>
-      <button class="btn" id="btnSalary" type="button">الرواتب</button>
+      <details class="more">
+        <summary class="btn">المزيد</summary>
+        <div class="more-menu">
+          <button class="btn" id="btnQuote" type="button">عرض سعر</button>
+          <button class="btn" id="btnAcc" type="button">الحسابات</button>
+          <button class="btn" id="btnSalary" type="button">الرواتب</button>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -397,6 +407,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <div class="msg" id="qMsg" role="alert"></div>
     <div class="dlg-actions">
       <button class="btn" type="button" data-close="dlgQuote">إغلاق</button>
+      <button class="btn" id="qSave" type="button">احفظ العرض</button>
       <button class="btn primary" id="qPrintBtn" type="button">طباعة / حفظ PDF</button>
     </div>
   </form>
@@ -446,12 +457,18 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <div id="saleList"></div>
       <h3>المديونيات</h3>
       <div class="inrow">
+        <button class="btn small primary" id="dfOwed" type="button">عليهم</button>
+        <button class="btn small" id="dfAll" type="button">الكل</button>
+      </div>
+      <div class="inrow">
         <input id="debtName" type="text" placeholder="اسم العميل">
         <input id="debtStart" type="number" inputmode="decimal" min="0" step="any" placeholder="المبلغ اللي عليه" style="max-width:110px">
         <button class="btn" id="btnNewDebt" type="button">أضف</button>
       </div>
       <p class="hint" id="debtMsg"></p>
       <div id="debtList"></div>
+      <h3>عروض السعر المحفوظة</h3>
+      <div id="quoteList"></div>
       <div class="dlg-actions"><button class="btn" type="button" data-close="dlgAcc">قفل وإغلاق</button></div>
     </div>
   </div>
@@ -1466,6 +1483,7 @@ function openQuote(){
   openDlg('dlgQuote');
 }
 $('#btnQuote').addEventListener('click', openQuote);
+document.querySelectorAll('.more-menu button').forEach(b => b.addEventListener('click', () => { $('.more').open = false; }));
 $('#qAdd').addEventListener('click', () => {
   const it = findItemByText($('#qItem').value);
   const qty = +$('#qQty').value;
@@ -1492,6 +1510,32 @@ $('#qLines').addEventListener('click', e => {
 });
 $('#qShowBuy').addEventListener('change', renderQuote);
 $('#qCust').addEventListener('input', renderQuote);
+function quoteTotal(lines){
+  return lines.reduce((t, l) => t + (+l.qty || 0) * (+l.price || 0), 0);
+}
+function openSavedQuote(q){
+  quoteLines = (q.lines || []).map(l => ({...l, buy: null}));
+  $('#qCust').value = q.cust || '';
+  $('#qItem').value = ''; $('#qQty').value = '1';
+  $('#qShowBuy').checked = false;
+  $('#qMsg').textContent = '';
+  fillQuoteItems();
+  renderQuote();
+  openDlg('dlgQuote');
+}
+$('#qSave').addEventListener('click', async () => {
+  if (busy || !db) return;
+  if (!quoteLines.length){ $('#qMsg').textContent = 'ضيف صنف الأول'; return; }
+  setBusy(true);
+  try {
+    const lines = quoteLines.map(l => ({name: l.name, unit: l.unit, qty: +l.qty || 0, price: +l.price || 0}));
+    await db.collection(QUOTES).doc(genId()).set({
+      cust: $('#qCust').value.trim(), date: todayISO(), ts: Date.now(), lines, total: quoteTotal(lines)
+    });
+    $('#qMsg').textContent = 'اتحفظ العرض. تقدر تفتحه من الحسابات.';
+  } catch (err) { $('#qMsg').textContent = errText(err); }
+  setBusy(false);
+});
 $('#qPrintBtn').addEventListener('click', () => {
   if (!quoteLines.length){ $('#qMsg').textContent = 'ضيف صنف الأول'; return; }
   renderQuote();
@@ -1914,7 +1958,8 @@ $('#btnScanBuy').addEventListener('click', () => openScanner(async code => {
 // ---------- salaries: hidden behind a password only the owner sets ----------
 // It is a screen lock: the data is still in the same database, so it is not a security vault.
 const S = 'staff';
-const SALES = 'sales', DEBTS = 'debts';
+const SALES = 'sales', DEBTS = 'debts', QUOTES = 'quotes';
+let quotes = [], debtFilter = 'owed';
 let sales = [], debts = [], accHash = null, accLoaded = false, accUnlocked = false;
 
 // ---------- الحسابات: مبيعات يومية + مديونيات، باسورد منفصل ----------
@@ -1926,7 +1971,9 @@ function renderAcc(){
   const total = mine.reduce((t, x) => t + (+x.amount || 0), 0);
   $('#saleTotal').textContent = mine.length ? `إجمالي مبيعات الشهر: ${fmt(total)} ج من ${mine.length} يوم` : 'مفيش مبيعات مسجلة في الشهر ده.';
   $('#saleList').innerHTML = mine.map(x => `<div class="buy-top" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${esc(x.date)}</span><button class="btn" type="button" data-sale="${esc(x.date)}">${fmt(x.amount)} ج</button></div>`).join('');
-  const owed = debts.filter(d => (+d.balance || 0) !== 0).sort((a, b) => (+b.balance) - (+a.balance));
+  const owed = debts.filter(d => debtFilter === 'all' || (+d.balance || 0) !== 0).sort((a, b) => (+b.balance) - (+a.balance));
+  $('#dfOwed').classList.toggle('primary', debtFilter === 'owed');
+  $('#dfAll').classList.toggle('primary', debtFilter === 'all');
   $('#debtList').innerHTML = owed.length ? owed.map(d => `
     <div class="card" style="margin:8px 0">
       <div class="buy-top"><strong>${esc(d.name)}</strong><span>${(+d.balance) > 0 ? 'عليه ' + fmt(d.balance) + ' ج' : 'ليه ' + fmt(-d.balance) + ' ج'}</span></div>
@@ -1937,6 +1984,15 @@ function renderAcc(){
         <button class="btn" type="button" data-del="${d.id}" aria-label="امسح">امسح</button>
       </div>
     </div>`).join('') : '<p class="hint">مفيش مديونيات مسجلة.</p>';
+  const qs = [...quotes].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  $('#quoteList').innerHTML = qs.length ? qs.map(q => `
+    <div class="card" style="margin:8px 0">
+      <div class="buy-top"><strong>${esc(q.cust || 'بدون اسم')}</strong><span>${esc(q.date || '')} · ${fmt(q.total || 0)} ج</span></div>
+      <div class="inrow" style="margin-top:6px">
+        <button class="btn" type="button" data-qopen="${q.id}">افتح</button>
+        <button class="btn" type="button" data-qdel="${q.id}">امسح</button>
+      </div>
+    </div>`).join('') : '<p class="hint">مفيش عروض محفوظة.</p>';
 }
 function openAcc(){
   accUnlocked = false;
@@ -1978,6 +2034,18 @@ $('#formAccPass').addEventListener('submit', async e => {
   showAccMain();
 });
 $('#saleMonth').addEventListener('change', renderAcc);
+$('#dfOwed').addEventListener('click', () => { debtFilter = 'owed'; renderAcc(); });
+$('#dfAll').addEventListener('click', () => { debtFilter = 'all'; renderAcc(); });
+$('#quoteList').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.qopen){
+    const q = quotes.find(x => x.id === t.dataset.qopen);
+    if (q) openSavedQuote(q);
+  } else if (t.dataset.qdel){
+    const q = quotes.find(x => x.id === t.dataset.qdel);
+    if (q && confirm(`تمسح عرض ${q.cust || ''}؟`)) await db.collection(QUOTES).doc(q.id).delete();
+  }
+});
 $('#saleList').addEventListener('click', e => {
   const d = e.target.dataset.sale;
   if (!d) return;
@@ -2223,7 +2291,8 @@ function buildBackup(){
     buys: buys.map(b => ({...b})),
     staff: staff.map(x => ({...x})),
     sales: sales.map(x => ({...x})),
-    debts: debts.map(x => ({...x}))
+    debts: debts.map(x => ({...x})),
+    quotes: quotes.map(x => ({...x}))
   };
 }
 
@@ -2486,6 +2555,10 @@ $('#kpiBuys').addEventListener('click', openAllBuys);
   }, err => toast(errText(err)));
   db.collection(SALES).onSnapshot(snap => {
     sales = snap.docs.filter(d => d.exists).map(d => ({amount: 0, ...d.data(), date: d.id}));
+    if (accUnlocked) renderAcc();
+  }, err => toast(errText(err)));
+  db.collection(QUOTES).onSnapshot(snap => {
+    quotes = snap.docs.filter(d => d.exists).map(d => ({cust: '', lines: [], total: 0, ts: 0, ...d.data(), id: d.id}));
     if (accUnlocked) renderAcc();
   }, err => toast(errText(err)));
   db.collection(DEBTS).onSnapshot(snap => {
