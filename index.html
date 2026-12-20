@@ -188,6 +188,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <button class="btn accent" id="btnNewBuy" type="button">فاتورة شراء</button>
       <button class="btn primary" id="btnNewItem" type="button">صنف جديد</button>
       <button class="btn" id="btnQuote" type="button">عرض سعر</button>
+      <button class="btn" id="btnAcc" type="button">الحسابات</button>
       <button class="btn" id="btnSalary" type="button">الرواتب</button>
     </div>
   </header>
@@ -417,6 +418,42 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       </div>
     </div>
     <div class="dlg-actions"><button class="btn" type="button" data-close="dlgScan">إلغاء</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgAcc">
+  <div class="dlg">
+    <div id="accLock">
+      <h2 id="accPassTitle">الحسابات</h2>
+      <p class="hint" id="accPassHint">اكتب الباسورد عشان تفتح الحسابات.</p>
+      <form id="formAccPass">
+        <div class="field"><label for="accPassIn">الباسورد</label><input id="accPassIn" type="password" autocomplete="new-password" required></div>
+        <div class="field" id="accPassRepRow" hidden><label for="accPassIn2">اكتبه تاني للتأكيد</label><input id="accPassIn2" type="password" autocomplete="new-password"></div>
+        <p class="hint" id="accPassMsg"></p>
+        <div class="dlg-actions"><button class="btn" type="button" data-close="dlgAcc">إلغاء</button><button class="btn primary" type="submit">فتح</button></div>
+      </form>
+    </div>
+    <div id="accMain" hidden>
+      <h2>الحسابات</h2>
+      <h3>مبيعات اليوم</h3>
+      <div class="two">
+        <div class="field"><label for="saleDate">التاريخ</label><input id="saleDate" type="date"></div>
+        <div class="field"><label for="saleAmt">إجمالي البيع</label><input id="saleAmt" type="number" inputmode="decimal" min="0" step="any"></div>
+      </div>
+      <button class="btn primary" id="btnSaveSale" type="button">احفظ مبيعات اليوم</button>
+      <div class="field"><label for="saleMonth">الشهر</label><input id="saleMonth" type="month"></div>
+      <p class="hint" id="saleTotal"></p>
+      <div id="saleList"></div>
+      <h3>المديونيات</h3>
+      <div class="inrow">
+        <input id="debtName" type="text" placeholder="اسم العميل">
+        <input id="debtStart" type="number" inputmode="decimal" min="0" step="any" placeholder="المبلغ اللي عليه" style="max-width:110px">
+        <button class="btn" id="btnNewDebt" type="button">أضف</button>
+      </div>
+      <p class="hint" id="debtMsg"></p>
+      <div id="debtList"></div>
+      <div class="dlg-actions"><button class="btn" type="button" data-close="dlgAcc">قفل وإغلاق</button></div>
+    </div>
   </div>
 </dialog>
 
@@ -1859,6 +1896,121 @@ $('#btnScanBuy').addEventListener('click', () => openScanner(async code => {
 // ---------- salaries: hidden behind a password only the owner sets ----------
 // It is a screen lock: the data is still in the same database, so it is not a security vault.
 const S = 'staff';
+const SALES = 'sales', DEBTS = 'debts';
+let sales = [], debts = [], accHash = null, accLoaded = false, accUnlocked = false;
+
+// ---------- الحسابات: مبيعات يومية + مديونيات، باسورد منفصل ----------
+function renderAcc(){
+  if (!$('#saleMonth').value) $('#saleMonth').value = todayISO().slice(0, 7);
+  if (!$('#saleDate').value) $('#saleDate').value = todayISO();
+  const month = $('#saleMonth').value;
+  const mine = sales.filter(x => (x.date || '').startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
+  const total = mine.reduce((t, x) => t + (+x.amount || 0), 0);
+  $('#saleTotal').textContent = mine.length ? `إجمالي مبيعات الشهر: ${fmt(total)} ج من ${mine.length} يوم` : 'مفيش مبيعات مسجلة في الشهر ده.';
+  $('#saleList').innerHTML = mine.map(x => `<div class="buy-top" style="padding:6px 0; border-bottom:1px solid var(--line)"><span>${esc(x.date)}</span><button class="btn" type="button" data-sale="${esc(x.date)}">${fmt(x.amount)} ج</button></div>`).join('');
+  const owed = debts.filter(d => (+d.balance || 0) !== 0).sort((a, b) => (+b.balance) - (+a.balance));
+  $('#debtList').innerHTML = owed.length ? owed.map(d => `
+    <div class="card" style="margin:8px 0">
+      <div class="buy-top"><strong>${esc(d.name)}</strong><span>${(+d.balance) > 0 ? 'عليه ' + fmt(d.balance) + ' ج' : 'ليه ' + fmt(-d.balance) + ' ج'}</span></div>
+      <div class="inrow" style="margin-top:6px">
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="المبلغ" data-amt="${d.id}" style="max-width:120px">
+        <button class="btn" type="button" data-add="${d.id}">زوّد دين</button>
+        <button class="btn" type="button" data-pay="${d.id}">سداد</button>
+        <button class="btn" type="button" data-del="${d.id}" aria-label="امسح">امسح</button>
+      </div>
+    </div>`).join('') : '<p class="hint">مفيش مديونيات مسجلة.</p>';
+}
+function openAcc(){
+  accUnlocked = false;
+  $('#accPassIn').value = ''; $('#accPassIn2').value = ''; $('#accPassMsg').textContent = '';
+  const first = accLoaded && !accHash;
+  $('#accPassTitle').textContent = first ? 'اختار باسورد للحسابات' : 'الحسابات';
+  $('#accPassHint').textContent = first ? 'الباسورد ده هيفتح الحسابات بعد كده. اكتبه مرتين وخليه عندك.' : 'اكتب الباسورد عشان تفتح الحسابات.';
+  $('#accPassRepRow').hidden = !first;
+  $('#accLock').hidden = false; $('#accMain').hidden = true;
+  openDlg('dlgAcc');
+}
+function showAccMain(){
+  accUnlocked = true;
+  $('#accLock').hidden = true; $('#accMain').hidden = false;
+  renderAcc();
+}
+$('#btnAcc').addEventListener('click', openAcc);
+$('#dlgAcc').addEventListener('close', () => { accUnlocked = false; $('#accLock').hidden = false; $('#accMain').hidden = true; });
+$('#formAccPass').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy || !db) return;
+  const msg = m => { $('#accPassMsg').textContent = m; };
+  const p1 = $('#accPassIn').value;
+  if (!accLoaded) return msg('استنى لحظة، بنحمّل البيانات.');
+  if (!accHash){
+    if (p1.length < 4) return msg('الباسورد لازم يكون 4 حروف أو أكتر.');
+    if (p1 !== $('#accPassIn2').value) return msg('الباسورد الاتنين مش متطابقين.');
+    setBusy(true);
+    try {
+      const h = await sha256(p1);
+      await db.collection('settings').doc('accounts').set({hash: h});
+      accHash = h;
+      showAccMain();
+    } catch (err) { msg(errText(err)); }
+    setBusy(false);
+    return;
+  }
+  if (await sha256(p1) !== accHash) return msg('الباسورد غلط.');
+  showAccMain();
+});
+$('#saleMonth').addEventListener('change', renderAcc);
+$('#saleList').addEventListener('click', e => {
+  const d = e.target.dataset.sale;
+  if (!d) return;
+  const x = sales.find(s => s.date === d);
+  $('#saleDate').value = d; $('#saleAmt').value = x ? x.amount : '';
+});
+$('#btnSaveSale').addEventListener('click', async () => {
+  if (busy || !db) return;
+  const date = $('#saleDate').value;
+  const amount = +$('#saleAmt').value;
+  if (!date || $('#saleAmt').value === '') return toast('اكتب التاريخ والمبلغ.');
+  setBusy(true);
+  try {
+    await db.collection(SALES).doc(date).set({date, amount});
+    $('#saleAmt').value = '';
+    toast('اتسجلت مبيعات اليوم.', true);
+  } catch (err) { toast(errText(err)); }
+  setBusy(false);
+});
+$('#btnNewDebt').addEventListener('click', async () => {
+  if (busy || !db) return;
+  const name = $('#debtName').value.trim();
+  const start = +$('#debtStart').value || 0;
+  if (!name) return $('#debtMsg').textContent = 'اكتب اسم العميل.';
+  $('#debtMsg').textContent = '';
+  setBusy(true);
+  try {
+    await db.collection(DEBTS).doc(genId()).set({name, balance: start, ts: Date.now()});
+    $('#debtName').value = ''; $('#debtStart').value = '';
+  } catch (err) { toast(errText(err)); }
+  setBusy(false);
+});
+$('#debtList').addEventListener('click', async e => {
+  const t = e.target;
+  const id = t.dataset.add || t.dataset.pay || t.dataset.del;
+  if (!id || busy || !db) return;
+  const d = debts.find(x => x.id === id);
+  if (!d) return;
+  setBusy(true);
+  try {
+    if (t.dataset.del){
+      if (confirm(`تمسح ${d.name}؟`)) await db.collection(DEBTS).doc(id).delete();
+    } else {
+      const amt = +document.querySelector(`[data-amt="${id}"]`).value;
+      if (!(amt > 0)) { toast('اكتب مبلغ أكبر من صفر.'); setBusy(false); return; }
+      const delta = t.dataset.add ? amt : -amt;
+      await db.collection(DEBTS).doc(id).update({balance: (+d.balance || 0) + delta});
+    }
+  } catch (err) { toast(errText(err)); }
+  setBusy(false);
+});
 let staff = [], salaryHash = null, salaryLoaded = false, salaryUnlocked = false, editStaffId = null;
 
 async function sha256(text){
@@ -2051,7 +2203,9 @@ function buildBackup(){
     date: new Date().toISOString(),
     items: items.map(i => ({...i})),
     buys: buys.map(b => ({...b})),
-    staff: staff.map(x => ({...x}))
+    staff: staff.map(x => ({...x})),
+    sales: sales.map(x => ({...x})),
+    debts: debts.map(x => ({...x}))
   };
 }
 
@@ -2096,6 +2250,15 @@ async function restoreBackup(file){
       if (!x || !x.id) continue;
       const {id, ...data} = x;
       await db.collection(S).doc(String(id)).set(data);
+    }
+    for (const x of (Array.isArray(bk.sales) ? bk.sales : [])){
+      if (!x || !x.date) continue;
+      await db.collection(SALES).doc(String(x.date)).set({date: x.date, amount: x.amount});
+    }
+    for (const x of (Array.isArray(bk.debts) ? bk.debts : [])){
+      if (!x || !x.id) continue;
+      const {id, ...data} = x;
+      await db.collection(DEBTS).doc(String(id)).set(data);
     }
     toast(`اترجعت ${bk.items.length} صنف و${bk.buys.length} فاتورة.`, true);
   } catch (err) {
@@ -2301,10 +2464,21 @@ $('#kpiBuys').addEventListener('click', openAllBuys);
     staff = snap.docs.filter(d => d.exists).map(d => ({name: '', rate: 0, log: [], advances: [], ...d.data(), id: d.id}));
     if (!$('#dlgSalary').open || !$('#salList').hidden) renderStaff();
   }, err => toast(errText(err)));
+  db.collection(SALES).onSnapshot(snap => {
+    sales = snap.docs.filter(d => d.exists).map(d => ({amount: 0, ...d.data(), date: d.id}));
+    if (accUnlocked) renderAcc();
+  }, err => toast(errText(err)));
+  db.collection(DEBTS).onSnapshot(snap => {
+    debts = snap.docs.filter(d => d.exists).map(d => ({name: '', balance: 0, ...d.data(), id: d.id}));
+    if (accUnlocked) renderAcc();
+  }, err => toast(errText(err)));
   db.collection('settings').onSnapshot(snap => {
     const d = snap.docs.find(x => x.id === 'salary' && x.exists);
     salaryHash = d ? (d.data().hash || null) : null;
     salaryLoaded = true;
+    const a = snap.docs.find(x => x.id === 'accounts' && x.exists);
+    accHash = a ? (a.data().hash || null) : null;
+    accLoaded = true;
   }, err => toast(errText(err)));
   renderAll();
   window.addEventListener('offline', () => toast('أنت أوفلاين. التسجيل هيتحفظ على الموبايل وهيتبعت أول ما النت يرجع.'));
