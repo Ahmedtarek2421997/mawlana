@@ -167,9 +167,13 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
 #qPrint .num{text-align:center}
 #qPrint .internal{color:#b42318; font-size:12px; margin-top:10px}
 @media print{
-  body *{visibility:hidden}
-  #qPrint, #qPrint *{visibility:visible}
-  #qPrint{position:absolute; left:0; top:0; width:100%; border:none; border-radius:0}
+  body > *:not(#dlgQuote){display:none !important}
+  #dlgQuote{display:block !important; position:static; border:none; box-shadow:none; padding:0; margin:0; max-width:none; max-height:none; width:100%; background:#fff; overflow:visible}
+  #dlgQuote::backdrop{display:none}
+  #dlgQuote form > *:not(#qPrint){display:none !important}
+  #qPrint{border:none; border-radius:0; padding:0; margin:0}
+  html, body{height:auto; overflow:visible; background:#fff}
+  @page{size:A4; margin:12mm}
 }
 </style>
 </head>
