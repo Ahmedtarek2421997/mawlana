@@ -143,12 +143,6 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
 .hint{color:var(--muted); font-size:12px; margin:0}
 .inrow{display:flex; gap:8px; align-items:center}
 .inrow input{flex:1 1 auto; min-width:0}
-.scanbox{position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:4/3; margin-bottom:10px}
-.scanbox video{width:100%; height:100%; object-fit:cover; display:block}
-.scanframe{position:absolute; inset:16% 9%; border:2px solid #fff; border-radius:12px; box-shadow:0 0 0 999px rgba(0,0,0,.35); pointer-events:none}
-.scanline{position:absolute; left:6%; right:6%; height:2px; background:#e53935; box-shadow:0 0 8px #e53935; top:8%; animation:scanmove 1.8s ease-in-out infinite}
-@keyframes scanmove{0%,100%{top:8%} 50%{top:92%}}
-@media (prefers-reduced-motion: reduce){.scanline{animation:none; top:50%}}
 .dlg-actions{display:flex; gap:8px; justify-content:flex-end; margin-top:14px}
 @media (max-width:560px){
   .kpis{grid-template-columns:repeat(3,1fr)}
@@ -214,7 +208,6 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <h2>الأصناف</h2>
       <span class="count" id="itemCount"></span>
       <input class="search" id="q" type="search" placeholder="ابحث باسم الصنف" autocomplete="off">
-      <button class="btn small" id="btnScanSearch" type="button">امسح باركود</button>
     </div>
     <div class="toolbar">
       <div class="chips" id="chips">
@@ -300,7 +293,6 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <label for="fBarcode">الباركود (اختياري)</label>
       <div class="inrow">
         <input id="fBarcode" type="text" inputmode="numeric" autocomplete="off" placeholder="الأرقام اللي تحت الخطوط">
-        <button class="btn" id="btnScanItem" type="button">امسح</button>
       </div>
     </div>
     <p class="hint" id="fUnitHint"></p>
@@ -321,7 +313,6 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
       <label for="bItem">الصنف</label>
       <div class="inrow">
         <input id="bItem" type="text" required placeholder="اكتب أول حروف الاسم">
-        <button class="btn" id="btnScanBuy" type="button">امسح</button>
       </div>
       <datalist id="buyItems"></datalist>
       <p class="hint">لو الصنف مش موجود، هيتضاف تلقائي.</p>
@@ -413,24 +404,6 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   </form>
 </dialog>
 
-<dialog id="dlgScan">
-  <div class="dlg">
-    <h2>امسح الباركود</h2>
-    <div class="scanbox">
-      <video id="scanVideo" playsinline muted autoplay></video>
-      <div class="scanframe"><span class="scanline"></span></div>
-    </div>
-    <p class="hint" id="scanMsg">وجّه الكاميرا على الباركود، وهيتقري لوحده</p>
-    <div class="field">
-      <label for="scanManual">أو اكتب الرقم اللي تحت الباركود</label>
-      <div class="inrow">
-        <input id="scanManual" type="text" inputmode="numeric" autocomplete="off">
-        <button class="btn primary" id="scanManualOk" type="button">تأكيد</button>
-      </div>
-    </div>
-    <div class="dlg-actions"><button class="btn" type="button" data-close="dlgScan">إلغاء</button></div>
-  </div>
-</dialog>
 
 <dialog id="dlgAcc">
   <div class="dlg">
@@ -661,8 +634,6 @@ let buys = [];
 let busy = false;
 let editItemId = null;
 let quickId = null;
-let pendingBarcode = null; // scanned code of an item that does not exist yet
-let scanCallback = null, scanPending = null, scanEntry = false, scanIgnorePop = false, scanStop = null; // item whose sell price is being changed from the list
 let editBuyId = null;
 
 // ---------- helpers ----------
@@ -1032,7 +1003,6 @@ document.querySelectorAll('dialog').forEach(d => {
 });
 // Back button: close the open dialog and stay on the page.
 window.addEventListener('popstate', () => {
-  if (scanIgnorePop){ scanIgnorePop = false; runScanPending(); return; }
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
 });
 
@@ -1224,7 +1194,6 @@ function openBuy(itemId, bid){
   const b = bid ? buys.find(x => x.id === bid) : null;
   const it = itemId ? itemById(itemId) : (b ? itemById(b.itemId) : null);
   $('#dlgBuyTitle').textContent = b ? 'تعديل فاتورة شراء' : 'فاتورة شراء جديدة';
-  pendingBarcode = null;
   $('#bItem').value = it ? labelOf(it) : '';
   $('#bDate').value = b ? b.date : todayISO();
   $('#bInv').value = b ? (b.inv || '') : '';
@@ -1306,7 +1275,7 @@ $('#formBuy').addEventListener('submit', async e => {
   try {
     let createdNew = false;
     if (!it){
-      const rec = {name: text, unit: baseUnit(null, unit), sell: null, buy: null, last: '', ts: Date.now(), barcode: pendingBarcode || null,
+      const rec = {name: text, unit: baseUnit(null, unit), sell: null, buy: null, last: '', ts: Date.now(),
         packs: packCount ? {[unit]: packCount, ...(boxPcs ? {'علبة': boxPcs} : {})} : {}};
       const id = genId();
       await db.collection(I).doc(id).set(rec);
@@ -1746,213 +1715,6 @@ $('#btnFiles').addEventListener('click', () => {
   $('#btnFiles').setAttribute('aria-expanded', String(!box.hidden));
   $('#btnFiles').textContent = box.hidden ? 'الملفات ▾' : 'إخفاء الملفات ▴';
 });
-
-// Product name from public databases (food, drinks, cosmetics). Null when nothing is found.
-const NAME_SOURCES = ['https://world.openfoodfacts.org', 'https://world.openbeautyfacts.org'];
-async function lookupProductName(code){
-  for (const host of NAME_SOURCES){
-    try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(`${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_ar,brands`, {signal: ctl.signal});
-      clearTimeout(timer);
-      if (!r.ok) continue;
-      const j = await r.json();
-      if (j.status !== 1 || !j.product) continue;
-      const name = String(j.product.product_name_ar || j.product.product_name || '').trim();
-      if (!name) continue;
-      const brand = String(j.product.brands || '').split(',')[0].trim();
-      return brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} ${brand}` : name;
-    } catch (e) { /* offline or not found: try the next source */ }
-  }
-  return null;
-}
-
-// ---------- barcode scanner ----------
-// Uses the phone camera. Chrome on Android reads codes natively; other browsers load ZXing once.
-const ZX_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
-const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'];
-
-function loadScanLib(){
-  if (window.ZXing) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const sc = document.createElement('script');
-    sc.src = ZX_URL;
-    sc.onload = () => res();
-    sc.onerror = () => rej(new Error('scan lib'));
-    document.head.appendChild(sc);
-  });
-}
-
-function beep(){
-  try {
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.value = 1400; g.gain.value = 0.15;
-    o.connect(g); g.connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + 0.12);
-    setTimeout(() => ac.close(), 300);
-  } catch (e) {}
-}
-
-function stopScan(){
-  if (scanStop) scanStop();
-  scanStop = null;
-}
-
-async function startCamera(){
-  const video = $('#scanVideo'), msg = $('#scanMsg');
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    msg.textContent = 'الكاميرا مش متاحة في المتصفح ده. اكتب الرقم تحت.';
-    return;
-  }
-  msg.textContent = 'بنفتح الكاميرا...';
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}}, audio: false});
-  } catch (err){
-    msg.textContent = 'الكاميرا مش مسموحة. اسمح بيها من إعدادات الموبايل، أو اكتب الرقم تحت.';
-    return;
-  }
-  if (!$('#dlgScan').open){ stream.getTracks().forEach(t => t.stop()); return; }
-  video.srcObject = stream;
-  try { await video.play(); } catch (e) {}
-  let stopReader = () => {};
-  scanStop = () => { stopReader(); stream.getTracks().forEach(t => t.stop()); video.srcObject = null; };
-  let det = null;
-  if (typeof window.BarcodeDetector === 'function'){
-    try { det = new BarcodeDetector({formats: BARCODE_FORMATS}); } catch (e) { det = null; }
-  }
-  try {
-    if (det){
-      const timer = setInterval(async () => {
-        if (video.readyState < 2) return;
-        try {
-          const r = await det.detect(video);
-          if (r.length && r[0].rawValue) finishScan(r[0].rawValue);
-        } catch (e) {}
-      }, 250);
-      stopReader = () => clearInterval(timer);
-    } else {
-      msg.textContent = 'بنجهز قارئ الباركود...';
-      await loadScanLib();
-      if (!$('#dlgScan').open) return;
-      // Read the video frame by frame; the reader throws when no code is in view, which is normal.
-      const reader = new ZXing.BrowserMultiFormatReader();
-      const timer = setInterval(() => {
-        if (video.readyState < 2) return;
-        try { finishScan(reader.decode(video).getText()); } catch (e) {}
-      }, 250);
-      stopReader = () => clearInterval(timer);
-    }
-    if ($('#dlgScan').open) msg.textContent = 'وجّه الكاميرا على الباركود، وهيتقري لوحده';
-  } catch (err){
-    msg.textContent = 'ما قدرتش أجهز قارئ الباركود. اكتب الرقم تحت.';
-  }
-}
-
-// Opens the scanner; onCode gets the code once it is read (or typed).
-function openScanner(onCode){
-  scanCallback = onCode;
-  scanPending = null;
-  $('#scanManual').value = '';
-  $('#scanMsg').textContent = 'وجّه الكاميرا على الباركود، وهيتقري لوحده';
-  const d = $('#dlgScan');
-  if (!d.open){
-    dlgScroll = window.scrollY;
-    d.showModal();
-    history.pushState({scan: true}, '');
-    scanEntry = true;
-  }
-  startCamera();
-}
-
-function runScanPending(){
-  const f = scanPending;
-  scanPending = null;
-  if (f) f();
-}
-
-function finishScan(raw){
-  if (!scanCallback) return;
-  const code = keyCode(raw);
-  if (!code) return;
-  const cb = scanCallback;
-  scanCallback = null;
-  beep();
-  if (navigator.vibrate) navigator.vibrate(80);
-  scanPending = () => cb(code);
-  $('#dlgScan').close();
-}
-
-$('#dlgScan').addEventListener('close', () => {
-  stopScan();
-  if (scanEntry && history.state && history.state.scan){
-    scanEntry = false;
-    scanIgnorePop = true;
-    history.back(); // drop our history step; the popstate handler then runs the pending action
-    return;
-  }
-  scanEntry = false;
-  runScanPending();
-});
-
-$('#scanManualOk').addEventListener('click', () => {
-  const v = keyCode($('#scanManual').value);
-  if (v.length < 4) return $('#scanMsg').textContent = 'اكتب الرقم كامل من تحت الباركود.';
-  scanCallback && finishScan(v);
-});
-$('#scanManual').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('#scanManualOk').click(); } });
-
-// Item form: fill the barcode field.
-$('#btnScanItem').addEventListener('click', () => openScanner(async code => {
-  $('#fBarcode').value = code;
-  if (!$('#fName').value.trim()){
-    toast('اتقري الباركود. بندور على اسم الصنف...', true);
-    const n = await lookupProductName(code);
-    if (n && !$('#fName').value.trim()) $('#fName').value = n;
-    toast(n ? 'اتلقى اسم الصنف. تقدر تعدله قبل الحفظ.' : 'الباركود اتقري. اكتب اسم الصنف واضغط حفظ.', true);
-  } else toast('اتقري الباركود. اضغط حفظ عشان يتسجل.', true);
-}));
-
-// Search: find the item by its barcode, or start a new item with it.
-$('#btnScanSearch').addEventListener('click', () => openScanner(async code => {
-  const it = items.find(i => i.barcode && keyCode(i.barcode) === code);
-  if (it){
-    $('#q').value = it.name;
-    renderItems();
-    toast(`اتلقى: ${it.name}`, true);
-  } else {
-    openItem();
-    $('#fBarcode').value = code;
-    toast('الباركود ده جديد. بندور على اسمه...');
-    const n = await lookupProductName(code);
-    if (n && !$('#fName').value.trim()) $('#fName').value = n;
-    toast(n ? 'اتلقى اسم الصنف. راجعه واحفظ.' : 'الباركود ده مش متسجل. اكتب اسم الصنف واحفظه.', !!n);
-  }
-}));
-
-// Purchase: pick the item the code belongs to; a new code is saved with the new item.
-$('#btnScanBuy').addEventListener('click', () => openScanner(async code => {
-  const it = items.find(i => i.barcode && keyCode(i.barcode) === code);
-  if (it){
-    pendingBarcode = null;
-    $('#bItem').value = labelOf(it);
-    $('#bItem').dispatchEvent(new Event('input'));
-    toast(`اتلقى: ${it.name}`, true);
-    $('#bQty').focus();
-  } else {
-    pendingBarcode = code;
-    toast('الباركود ده جديد. بندور على اسمه...');
-    const n = await lookupProductName(code);
-    if (n && !$('#bItem').value.trim()){
-      $('#bItem').value = n;
-      $('#bItem').dispatchEvent(new Event('input'));
-    }
-    $('#bItem').focus();
-    toast(n ? 'اتلقى اسم الصنف. راجعه واحفظ الفاتورة، والباركود هيتسجل معاه.' : 'الباركود ده جديد. اكتب اسم الصنف واحفظ الفاتورة، والباركود هيتسجل معاه.', !!n);
-  }
-}));
 
 
 // ---------- salaries: hidden behind a password only the owner sets ----------
