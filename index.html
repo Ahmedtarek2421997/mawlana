@@ -157,6 +157,20 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
   .actions{width:100%}
   .actions .btn{flex:1}
 }
+.qline{display:grid; grid-template-columns:minmax(0,1fr) 64px 80px 32px; gap:6px; align-items:center; font-size:14px}
+.qline input{padding:8px; font:inherit; border:1px solid var(--line); border-radius:8px; width:100%}
+.qline .x{border:1px solid var(--line); background:var(--card); border-radius:8px; min-height:36px; cursor:pointer}
+.qbuy-toggle{display:flex; gap:8px; align-items:center; font-size:14px; color:var(--muted)}
+#qPrint{background:#fff; color:#111; border:1px solid var(--line); border-radius:10px; padding:14px; font-size:13px}
+#qPrint table{width:100%; border-collapse:collapse}
+#qPrint th,#qPrint td{padding:6px 2px; border-bottom:1px solid #ddd; text-align:right}
+#qPrint .num{text-align:center}
+#qPrint .internal{color:#b42318; font-size:12px; margin-top:10px}
+@media print{
+  body *{visibility:hidden}
+  #qPrint, #qPrint *{visibility:visible}
+  #qPrint{position:absolute; left:0; top:0; width:100%; border:none; border-radius:0}
+}
 </style>
 </head>
 <body>
@@ -169,6 +183,7 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <div class="actions">
       <button class="btn accent" id="btnNewBuy" type="button">فاتورة شراء</button>
       <button class="btn primary" id="btnNewItem" type="button">صنف جديد</button>
+      <button class="btn" id="btnQuote" type="button">عرض سعر</button>
       <button class="btn" id="btnSalary" type="button">الرواتب</button>
     </div>
   </header>
@@ -351,6 +366,33 @@ dialog::backdrop{background:rgba(20,25,22,.45)}
     <div class="dlg-actions">
       <button class="btn" type="button" data-close="dlgBuy">إلغاء</button>
       <button class="btn primary" type="submit">تسجيل الشراء</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgQuote">
+  <form class="dlg" method="dialog">
+    <h2>عرض سعر</h2>
+    <div class="field">
+      <label for="qCust">اسم العميل (اختياري)</label>
+      <input id="qCust" type="text">
+    </div>
+    <div class="field">
+      <label for="qItem">أضف صنف</label>
+      <div class="inrow">
+        <input id="qItem" type="text" list="qItems" placeholder="اكتب اسم الصنف">
+        <input id="qQty" type="number" inputmode="decimal" min="0" step="any" value="1" style="max-width:80px">
+        <button class="btn" id="qAdd" type="button">أضف</button>
+      </div>
+      <datalist id="qItems"></datalist>
+    </div>
+    <div id="qLines" style="display:flex; flex-direction:column; gap:8px"></div>
+    <label class="qbuy-toggle"><input id="qShowBuy" type="checkbox"> أظهر سعر الشراء (داخلي، متبعتش للعميل)</label>
+    <div id="qPrint"></div>
+    <div class="msg" id="qMsg" role="alert"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" data-close="dlgQuote">إغلاق</button>
+      <button class="btn primary" id="qPrintBtn" type="button">طباعة / حفظ PDF</button>
     </div>
   </form>
 </dialog>
@@ -1315,6 +1357,87 @@ document.addEventListener('keydown', e => {
 });
 $('#btnNewItem').addEventListener('click', () => openItem());
 $('#btnNewBuy').addEventListener('click', () => openBuy());
+
+// Price quote: lines are kept only while the dialog is open (not saved anywhere).
+let quoteLines = [];
+function fillQuoteItems(){
+  $('#qItems').innerHTML = items.map(i => `<option value="${esc(labelOf(i))}">`).join('');
+}
+function renderQuote(){
+  $('#qLines').innerHTML = quoteLines.map((l, idx) => `
+    <div class="qline">
+      <span>${esc(l.name)} (${esc(l.unit)})</span>
+      <input type="number" inputmode="decimal" min="0" step="any" value="${l.qty}" data-k="qty" data-i="${idx}" aria-label="الكمية">
+      <input type="number" inputmode="decimal" min="0" step="any" value="${l.price}" data-k="price" data-i="${idx}" aria-label="السعر">
+      <button class="x" type="button" data-rm="${idx}" aria-label="امسح">×</button>
+    </div>`).join('');
+  const showBuy = $('#qShowBuy').checked;
+  let total = 0, buyTotal = 0, hasBuy = true;
+  const rows = quoteLines.map(l => {
+    const line = (+l.qty || 0) * (+l.price || 0);
+    total += line;
+    let buyCell = '—';
+    if (l.buy != null){ const b = (+l.qty || 0) * l.buy; buyTotal += b; buyCell = fmt(b); } else hasBuy = false;
+    return `<tr><td>${esc(l.name)}</td><td class="num">${fmt(+l.qty || 0)} ${esc(l.unit)}</td><td class="num">${fmt(+l.price || 0)}</td><td>${fmt(line)}</td>${showBuy ? `<td>${buyCell}</td>` : ''}</tr>`;
+  }).join('');
+  const head = `<tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th><th>الإجمالي</th>${showBuy ? '<th>الشراء (داخلي)</th>' : ''}</tr>`;
+  const cust = $('#qCust').value.trim();
+  const today = new Date().toLocaleDateString('ar-EG');
+  let internal = '';
+  if (showBuy){
+    const profit = hasBuy ? total - buyTotal : null;
+    internal = `<div class="internal">نسخة داخلية: الربح ${profit == null ? 'مش معروف (فيه أصناف من غير سعر شراء)' : fmt(profit)}. متبعتهاش للعميل.</div>`;
+  }
+  $('#qPrint').innerHTML = `
+    <div style="display:flex; justify-content:space-between; gap:8px"><strong>محل عطاره مولانا</strong><span>${esc(today)}</span></div>
+    <div style="margin:4px 0 10px">عرض سعر${cust ? ' للأستاذ ' + esc(cust) : ''}</div>
+    <table><thead>${head}</thead><tbody>${rows || '<tr><td colspan="5">لسه ماضفتش أصناف</td></tr>'}</tbody></table>
+    <div style="margin-top:10px; font-weight:500">الإجمالي: ${fmt(total)} ج</div>
+    ${internal}`;
+}
+function openQuote(){
+  quoteLines = [];
+  $('#qCust').value = '';
+  $('#qItem').value = '';
+  $('#qQty').value = '1';
+  $('#qShowBuy').checked = false;
+  $('#qMsg').textContent = '';
+  fillQuoteItems();
+  renderQuote();
+  openDlg('dlgQuote');
+}
+$('#btnQuote').addEventListener('click', openQuote);
+$('#qAdd').addEventListener('click', () => {
+  const it = findItemByText($('#qItem').value);
+  const qty = +$('#qQty').value;
+  if (!it){ $('#qMsg').textContent = 'اختار صنف من الاقتراحات'; return; }
+  if (!(qty > 0)){ $('#qMsg').textContent = 'اكتب كمية أكبر من صفر'; return; }
+  $('#qMsg').textContent = '';
+  quoteLines.push({name: it.name, unit: it.unit, qty, price: it.sell ?? 0, buy: it.buy ?? null});
+  $('#qItem').value = '';
+  $('#qQty').value = '1';
+  renderQuote();
+});
+$('#qLines').addEventListener('input', e => {
+  const i = +e.target.dataset.i;
+  if (!quoteLines[i]) return;
+  if (e.target.dataset.k === 'qty') quoteLines[i].qty = +e.target.value;
+  if (e.target.dataset.k === 'price') quoteLines[i].price = +e.target.value;
+  renderQuote();
+});
+$('#qLines').addEventListener('click', e => {
+  const idx = e.target.dataset.rm;
+  if (idx === undefined) return;
+  quoteLines.splice(+idx, 1);
+  renderQuote();
+});
+$('#qShowBuy').addEventListener('change', renderQuote);
+$('#qCust').addEventListener('input', renderQuote);
+$('#qPrintBtn').addEventListener('click', () => {
+  if (!quoteLines.length){ $('#qMsg').textContent = 'ضيف صنف الأول'; return; }
+  renderQuote();
+  window.print();
+});
 document.querySelectorAll('[data-close]').forEach(b => {
   b.addEventListener('click', () => $('#' + b.dataset.close).close());
 });
