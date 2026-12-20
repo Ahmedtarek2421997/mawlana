@@ -650,7 +650,9 @@ let editBuyId = null;
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);
-const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 2});
+// One shared formatter: building a new one for every number is what made lists slow.
+const NUM_FMT = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
+const fmt = n => NUM_FMT.format(Number(n));
 const fmtOr = n => (n === null || n === undefined) ? '—' : fmt(n);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s ?? '').trim().replace(/\s+/g, ' ');
@@ -663,8 +665,17 @@ const genId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).s
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const keyOf = (name, unit) => norm(name).toLowerCase() + '|' + (norm(unit) || 'قطعة');
 const labelOf = i => `${i.name} (${i.unit})`;
-const itemById = id => items.find(i => i.id === id);
-const buysOf = id => buys.filter(b => b.itemId === id);
+// Lookup indexes, rebuilt only when the items or buys arrays are replaced (on each sync).
+let itemIdx = null, buyIdx = null, changeCache = null;
+function invalidateIndexes(){ itemIdx = null; buyIdx = null; changeCache = null; }
+function itemById(id){
+  if (!itemIdx){ itemIdx = new Map(); for (const i of items) itemIdx.set(i.id, i); }
+  return itemIdx.get(id);
+}
+function buysOf(id){
+  if (!buyIdx){ buyIdx = new Map(); for (const b of buys){ const a = buyIdx.get(b.itemId); a ? a.push(b) : buyIdx.set(b.itemId, [b]); } }
+  return (buyIdx.get(id) || []).slice();
+}
 const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
 const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.ts || 0) - (a.ts || 0);
 const byDateAsc = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.ts || 0) - (b.ts || 0);
@@ -776,12 +787,19 @@ async function refreshItemPrice(itemId, list){
 
 // Change between the last two purchases of an item (in the item's unit).
 function changeOf(itemId){
+  if (!changeCache) changeCache = new Map();
+  if (changeCache.has(itemId)) return changeCache.get(itemId);
   const list = buysOf(itemId).sort(byDateAsc);
-  if (list.length < 2) return null;
-  const prev = list[list.length - 2].buy, cur = list[list.length - 1].buy;
-  if (prev == null || cur == null) return null;
-  const diff = cur - prev;
-  return {prev, cur, diff, pct: prev ? diff / prev * 100 : null};
+  let res = null;
+  if (list.length >= 2){
+    const prev = list[list.length - 2].buy, cur = list[list.length - 1].buy;
+    if (prev != null && cur != null){
+      const diff = cur - prev;
+      res = {prev, cur, diff, pct: prev ? diff / prev * 100 : null};
+    }
+  }
+  changeCache.set(itemId, res);
+  return res;
 }
 
 // ---------- render ----------
@@ -2454,10 +2472,12 @@ $('#kpiBuys').addEventListener('click', openAllBuys);
   }
   db.collection(I).onSnapshot(snap => {
     items = snap.docs.filter(d => d.exists).map(d => ({name: '', unit: 'قطعة', buy: null, sell: null, last: '', ...d.data(), id: d.id}));
+    invalidateIndexes();
     renderAll();
   }, err => toast(errText(err)));
   db.collection(B).onSnapshot(snap => {
     buys = snap.docs.filter(d => d.exists).map(d => ({...d.data(), id: d.id}));
+    invalidateIndexes();
     renderAll();
   }, err => toast(errText(err)));
   db.collection(S).onSnapshot(snap => {
